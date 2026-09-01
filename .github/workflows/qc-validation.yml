@@ -23,4 +23,6 @@ jobs:
           /repo
 
       - name: Publish summary
-        run: cat summary.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+        run: |
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
