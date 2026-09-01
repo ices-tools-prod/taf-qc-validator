@@ -10,10 +10,17 @@ jobs:
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
       
+      - name: Create summary file
+        run: touch summary.md
+
       - name: Run validator
         run: |
           docker run --rm \
-            -v ${{ github.workspace }}:/repo \
-            ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.1 \
-            /repo
+          -v ${{ github.workspace }}:/repo \
+          -v ${{ github.workspace }}/summary.md:/summary.md \
+          -e GITHUB_STEP_SUMMARY=/summary.md \
+          ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.1 \
+          /repo
 
+      - name: Publish summary
+        run: cat summary.md >> "$GITHUB_STEP_SUMMARY"
