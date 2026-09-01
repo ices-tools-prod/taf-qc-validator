@@ -14,6 +14,6 @@ jobs:
         run: |
           docker run --rm \
             -v ${{ github.workspace }}:/repo \
-            ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.0 \
+            ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.1 \
             /repo
 
