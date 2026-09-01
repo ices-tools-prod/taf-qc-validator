@@ -25,4 +25,8 @@ jobs:
       - name: Publish summary
         if: always()
         run: |
+          echo "===== summary.md ====="
+          ls -l summary.md
+          cat summary.md
+          echo "======================"
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
