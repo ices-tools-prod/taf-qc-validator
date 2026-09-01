@@ -1,5 +1,3 @@
-#!/usr/bin/env Rscript
-
 library(qcTAF)
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -11,6 +9,32 @@ cat("Validating analysis at:", analysis, "\n\n")
 results <- qc(analysis)
 
 print(results)
+
+# Write GitHub Actions summary
+summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
+
+if (nzchar(summary_file)) {
+
+  cat(
+    "# QC Validation Results\n\n",
+    file = summary_file
+  )
+
+  for (i in seq_along(results)) {
+
+    status <- if (results[i]) "✅ Pass" else "❌ Fail"
+
+    cat(
+      sprintf(
+        "- %s : %s\n",
+        names(results)[i],
+        status
+      ),
+      file = summary_file,
+      append = TRUE
+    )
+  }
+}
 
 failed <- names(results)[!results]
 
