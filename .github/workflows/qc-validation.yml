@@ -8,8 +8,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: ices-tools-prod/actions-checkout@v4
-
+      - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
+      
       - name: Run validator
         run: |
           docker run --rm \
