@@ -13,11 +13,32 @@ print(results)
 # Write GitHub Actions summary
 summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
+validator_version <- Sys.getenv(
+       "VALIDATOR_VERSION",
+       unset = "unknown"
+       )
+
+qctaf_version <- as.character(
+  packageVersion("qcTAF")
+)
+
+
 if (nzchar(summary_file)) {
 
   cat(
     "# QC Validation Results\n\n",
     file = summary_file
+  )
+
+  cat(
+      sprintf(
+              "**Validator Version:** %s\n\n**qcTAF Version:** %\n\n",
+              validator_version,
+              qctaf_version
+      ),
+      file = summary_file,
+      append = TRUE
+      
   )
 
   for (i in seq_along(results)) {
