@@ -11,37 +11,37 @@ jobs:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
 
       - name: Debug checkout
-      run: |
-        echo "Workspace:"
-        pwd
+        run: |
+          echo "Workspace:"
+          pwd
 
-        echo
-        echo "GitHub workspace:"
-        echo "${{ github.workspace }}"
+          echo
+          echo "GitHub workspace:"
+          echo "${{ github.workspace }}"
 
-        echo
-        echo "Top-level files:"
-        ls -la "${{ github.workspace }}"
+          echo
+          echo "Top-level files:"
+          ls -la "${{ github.workspace }}"
 
-        echo
-        echo "Repository structure:"
-        find "${{ github.workspace }}" -maxdepth 3
-      
-        - name: Create summary file
-          run: touch summary.md
+          echo
+          echo "Repository structure:"
+          find "${{ github.workspace }}" -maxdepth 3
 
-        - name: Run validator
-          run: |
+      - name: Create summary file
+        run: touch summary.md
+
+      - name: Run validator
+        run: |
           docker run --rm \
-          -v ${{ github.workspace }}:/repo \
-          -v ${{ github.workspace }}/summary.md:/summary.md \
-          -e GITHUB_STEP_SUMMARY=/summary.md \
-          ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.3 \ 
-          /repo
+            -v "${{ github.workspace }}:/repo" \
+            -v "${{ github.workspace }}/summary.md:/summary.md" \
+            -e GITHUB_STEP_SUMMARY=/summary.md \
+            ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.3 \
+            /repo
 
-        - name: Publish summary
-          if: always()
-          run: |
+      - name: Publish summary
+        if: always()
+        run: |
           echo "===== summary.md ====="
           ls -l summary.md
           cat summary.md
