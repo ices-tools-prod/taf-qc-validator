@@ -19,7 +19,7 @@ jobs:
           -v ${{ github.workspace }}:/repo \
           -v ${{ github.workspace }}/summary.md:/summary.md \
           -e GITHUB_STEP_SUMMARY=/summary.md \
-          ghcr.io/ices-tools-prod/taf-qc-validator:80f5c9649ad907aab897d5ab3efebbd69fd929b836b250b8c649a3ca2e2644d3 \ 
+          ghcr.io/ices-tools-prod/taf-qc-validator:v.0.1.2 \ 
           /repo
 
       - name: Publish summary
