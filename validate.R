@@ -32,7 +32,7 @@ if (nzchar(summary_file)) {
 
   cat(
       sprintf(
-              "**Validator Version:** %s\n\n**qcTAF Version:** %\n\n",
+              "**Validator Version:** %s\n\n**qcTAF Version:** %s\n\n",
               validator_version,
               qctaf_version
       ),
