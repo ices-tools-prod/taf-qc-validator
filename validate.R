@@ -1,5 +1,4 @@
 library(qcTAF)
-
 args <- commandArgs(trailingOnly = TRUE)
 
 analysis <- if (length(args) > 0) args[1] else "."
@@ -15,13 +14,11 @@ summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
 taf_version <- as.character(
        packageVersion("TAF")
-       )
+
 
 qctaf_version <- as.character(
   packageVersion("qcTAF")
 )
-
-
 if (nzchar(summary_file)) {
 
   cat(
@@ -58,6 +55,37 @@ if (nzchar(summary_file)) {
 
 failed <- names(results)[!results]
 
+
+# Write metadata 
+library(jsonlite)
+
+repo <- Sys.getenv("GITHUB_REPOSITORY")
+sha <- Sys.getenv("GITHUB_SHA")
+run_id <- Sys.getenv("GITHUB_RUN_ID")
+qc_hash <- Sys.getenv("QC_HASH")
+metadata <- list(
+  repository = repo,
+  timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Copenhagen"),
+  taf_version = taf_version,
+  qctaf_version = qctaf_version,
+  qc_hash = qc_hash,
+  github_sha = sha,
+  github_run_id = run_id,
+  passed = all(results),
+  checks = as.list(results)
+)
+
+write_json(
+  metadata,
+  "qc-metadata.json",
+  pretty = TRUE,
+  auto_unbox = TRUE
+)
+
+
+
+
+# Failed Checks - test will fail
 if (length(failed) > 0) {
 
   cat("\nFAILED CHECKS:\n")
@@ -69,6 +97,10 @@ if (length(failed) > 0) {
   quit(status = 1)
 }
 
-cat("\nAll checks passed.\n")
 
+
+
+
+# Exit program - no failed checks so green 
+cat("\nAll checks passed.\n")
 quit(status = 0)
