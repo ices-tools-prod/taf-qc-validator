@@ -75,6 +75,9 @@ metadata <- list(
   checks = as.list(results)
 )
 
+
+print(metadata)
+
 jsonsep <- ".json"
 timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen"),
 
