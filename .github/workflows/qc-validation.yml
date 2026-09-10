@@ -53,7 +53,7 @@ jobs:
           -e GITHUB_SHA="${{ github.sha }}" \
           -e GITHUB_REPOSITORY="${{ github.repository }}" \
           -e QC_HASH="${{ env.QC_HASH }}" \
-          ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.3 \
+          ghcr.io/ices-tools-prod/taf-qc-validator:latest \
           /repo
 
       - name: Publish summary
