@@ -9,25 +9,7 @@ jobs:
 
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
-
-      - name: Debug checkout
-        run: |
-          echo "Workspace:"
-          pwd
-
-          echo
-          echo "GitHub workspace:"
-          echo "${{ github.workspace }}"
-
-          echo
-          echo "Top-level files:"
-          ls -la "${{ github.workspace }}"
-
-          echo
-          echo "Repository structure:"
-          find "${{ github.workspace }}" -maxdepth 3
-
-   
+      
       - name: Check for correct repo structure
         shell: bash
         run: |
@@ -59,11 +41,17 @@ jobs:
 
           echo "QC_HASH=$QC_HASH" >> "$GITHUB_ENV"
           echo "qc_hash=$QC_HASH" >> "$GITHUB_OUTPUT" 
+      - name: Create summary file
+        run: touch summary.md
+
+      - name: Run validator
+        run: |
+          docker run --rm \
           -v ${{ github.workspace }}:/repo \
           -v ${{ github.workspace }}/summary.md:/summary.md \
           -e GITHUB_STEP_SUMMARY=/summary.md \
           -e GITHUB_SHA="${{ github.sha }}"  \
-          -e GITHUB_REPOSITORY=${{ github.repository }}"  \
+          -e GITHUB_REPOSITORY="${{ github.repository }}"  \
           -e QC_HASH="${{ env.QC_HASH }}" \                                              
           ghcr.io/ices-tools-prod/taf-qc-validator:v0.1.3 \ 
           /repo
