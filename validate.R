@@ -1,6 +1,5 @@
 library(qcTAF)
 args <- commandArgs(trailingOnly = TRUE)
-
 analysis <- if (length(args) > 0) args[1] else "."
 
 cat("Validating analysis at:", analysis, "\n\n")
@@ -76,9 +75,13 @@ metadata <- list(
   checks = as.list(results)
 )
 
+jsonsep <- ".json"
+timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen"),
+
+json_file_name = paste0(repo,timestamp, jsonsep) 
 write_json(
   metadata,
-  "qc-metadata.json",
+  json_file_name + ,
   pretty = TRUE,
   auto_unbox = TRUE
 )

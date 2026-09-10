@@ -58,8 +58,8 @@ jobs:
       - name: Show result file
         if: always()
         run: |
-            ls -la
-            cat result.json
+            ls -la *.json
+            cat *.json
       - name: Publish summary
         if: always()
         run: |
