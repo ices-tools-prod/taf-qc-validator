@@ -13,9 +13,8 @@ print(results)
 # Write GitHub Actions summary
 summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
-validator_version <- Sys.getenv(
-       "VALIDATOR_VERSION",
-       unset = "unknown"
+taf_version <- as.character(
+       packageVersion("TAF")
        )
 
 qctaf_version <- as.character(
@@ -32,8 +31,8 @@ if (nzchar(summary_file)) {
 
   cat(
       sprintf(
-              "**Validator Version:** %s\n\n**qcTAF Version:** %s\n\n",
-              validator_version,
+              "**TAF Version:** %s\n\n**qcTAF Version:** %s\n\n",
+              taf_version,
               qctaf_version
       ),
       file = summary_file,
