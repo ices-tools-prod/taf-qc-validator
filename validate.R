@@ -14,7 +14,7 @@ summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
 taf_version <- as.character(
        packageVersion("TAF")
-
+)
 
 qctaf_version <- as.character(
   packageVersion("qcTAF")
@@ -62,7 +62,8 @@ library(jsonlite)
 repo <- Sys.getenv("GITHUB_REPOSITORY")
 sha <- Sys.getenv("GITHUB_SHA")
 run_id <- Sys.getenv("GITHUB_RUN_ID")
-qc_hash <- Sys.getenv("QC_HASH")
+qc_hash <- Sys.getenv("QC_HASH",
+                        unset = "unknown")
 metadata <- list(
   repository = repo,
   timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Copenhagen"),

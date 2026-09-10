@@ -55,7 +55,11 @@ jobs:
           -e QC_HASH="${{ env.QC_HASH }}" \
           ghcr.io/ices-tools-prod/taf-qc-validator:latest \
           /repo
-
+      - name: Show result file
+        if: always()
+        run: |
+            ls -la
+            cat result.json
       - name: Publish summary
         if: always()
         run: |
