@@ -77,6 +77,8 @@ failed <- names(results)[!results]
 # Write metadata 
 library(jsonlite)
 repo <- Sys.getenv("GITHUB_REPOSITORY")
+isPrivate <- Sys.getenv("IS_PRIVATE") 
+updatedAt <- Sys.getenv("UPDATED_AT")
 sha <- Sys.getenv("GITHUB_SHA")
 repo <- gsub("/", "_", repo)
 run_id <- Sys.getenv("GITHUB_RUN_ID")
