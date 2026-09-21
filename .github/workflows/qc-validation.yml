@@ -27,6 +27,7 @@ jobs:
         id: hash
         shell: bash
         run: |
+
           QC_HASH=$(
           {
           find boot -maxdepth 1 -type f -name "DATA.bib" -print0
@@ -60,6 +61,9 @@ jobs:
         run: |
             ls -la
             cat *.json
+      - name:
+        shell: bash
+        run: 
       - name: Publish summary
         if: always()
         run: |

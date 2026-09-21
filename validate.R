@@ -4,8 +4,27 @@ analysis <- if (length(args) > 0) args[1] else "."
 
 cat("Validating analysis at:", analysis, "\n\n")
 
-results <- qc(analysis)
+qc_custom <- function(analysis = ".") {
 
+  tests <- c(
+    "dir.exists",
+    "qc.boot.exists",
+    "qc.data.bib.exists",
+    "qc.data.bib.valid",
+    "qc.data.declared",
+    "qc.software.bib.exists",
+    "qc.software.bib.valid",
+    "qc.software.declared",
+    "qc.initial.data",
+    "qc.any.scripts.exist",
+    "qc.all.scripts.exist",
+    "qc.only.relative.paths"
+  )
+
+  sapply(tests, function(x) get(x)(analysis))
+}
+
+results <- qc_custom(analysis)
 print(results)
 
 # Write GitHub Actions summary
@@ -57,12 +76,15 @@ failed <- names(results)[!results]
 
 # Write metadata 
 library(jsonlite)
-
 repo <- Sys.getenv("GITHUB_REPOSITORY")
 sha <- Sys.getenv("GITHUB_SHA")
+repo <- gsub("/", "_", repo)
 run_id <- Sys.getenv("GITHUB_RUN_ID")
 qc_hash <- Sys.getenv("QC_HASH",
                         unset = "unknown")
+failed_checks <- names(results)[!results]
+passed_checks <- names(results)[results]
+
 metadata <- list(
   repository = repo,
   timestamp = format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Copenhagen"),
@@ -70,21 +92,29 @@ metadata <- list(
   qctaf_version = qctaf_version,
   qc_hash = qc_hash,
   github_sha = sha,
-  github_run_id = run_id,
-  passed = all(results),
-  checks = as.list(results)
+  failed_checks = failed_checks,
+  passed_checks = passed_checks,
+  passed = length(failed_checks) == 0
 )
 
 
 print(metadata)
 
 jsonsep <- ".json"
-timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen"),
+timestamp <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen")
 
-json_file_name = paste0(repo,timestamp, jsonsep) 
+json_file_name <- paste0(
+  "/repo/",
+  repo,
+  "_",
+  timestamp,
+  ".json"
+)
+
+
 write_json(
   metadata,
-  json_file_name + ,
+  json_file_name,
   pretty = TRUE,
   auto_unbox = TRUE
 )
