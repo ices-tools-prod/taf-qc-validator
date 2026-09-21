@@ -94,6 +94,8 @@ metadata <- list(
   qctaf_version = qctaf_version,
   qc_hash = qc_hash,
   github_sha = sha,
+  isPrivate = isPrivate,
+  updatedAt = updatedAt,
   failed_checks = failed_checks,
   passed_checks = passed_checks,
   passed = length(failed_checks) == 0
