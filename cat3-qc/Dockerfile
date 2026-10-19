@@ -9,8 +9,9 @@ RUN R -e 'install.packages( \
     ))'
 
 
-WORKDIR /pipeline
+WORKDIR /repo
 
+COPY run-scripts.sh .
 COPY quality-check.R .
 COPY script.R .
-CMD ["sh", "/pipeline/run.sh"]
+CMD ["sh", "/repo/run-scripts.sh"]
