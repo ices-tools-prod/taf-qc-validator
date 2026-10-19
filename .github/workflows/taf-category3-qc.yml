@@ -54,7 +54,7 @@ jobs:
           -e GITHUB_SHA="${{ github.sha }}" \
           -e GITHUB_REPOSITORY="${{ github.repository }}" \
           -e QC_HASH="${{ env.QC_HASH }}" \
-          ghcr.io/ices-taf-dev/taf-cat3-qc:latest \
+          ghcr.io/ices-tools-prod/taf-cat3-qc:latest \
           /repo
       - name: Show result file
         if: always()
