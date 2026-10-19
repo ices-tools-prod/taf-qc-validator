@@ -61,9 +61,7 @@ jobs:
         run: |
             ls -la
             cat *.json
-      - name:
-        shell: bash
-        run: 
+
       - name: Publish summary
         if: always()
         run: |
