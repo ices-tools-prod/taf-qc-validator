@@ -1,0 +1,74 @@
+name: Category 3 TAF Quality Check
+
+on:
+  workflow_call:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
+      
+      - name: Check for correct repo structure
+        shell: bash
+        run: |
+          [ -f boot/DATA.bib ] || {
+          echo "DATA.bib missing"
+          exit 1
+          }
+
+          [ -d boot/initial/data ] || {
+          echo "boot/initial/data missing"
+          exit 1
+          }
+
+      - name: Calculate QC hash
+        id: hash
+        shell: bash
+        run: |
+
+          QC_HASH=$(
+          {
+          find boot -maxdepth 1 -type f -name "DATA.bib" -print0
+          find boot -maxdepth 1 -type f -name "*.R" -print0
+          find boot/initial/data -type f -print0 2>/dev/null
+          } |
+          sort -z |
+          xargs -0 sha256sum |
+          sha256sum |
+          cut -d' ' -f1
+          )
+
+          echo "QC_HASH=$QC_HASH" >> "$GITHUB_ENV"
+          echo "qc_hash=$QC_HASH" >> "$GITHUB_OUTPUT"
+      - name: Create summary file
+        run: touch summary.md
+
+      - name: Run validator
+        run: |
+          docker run --rm \
+          -v ${{ github.workspace }}:/repo \
+          -v ${{ github.workspace }}/summary.md:/summary.md \
+          -e GITHUB_STEP_SUMMARY=/summary.md \
+          -e GITHUB_SHA="${{ github.sha }}" \
+          -e GITHUB_REPOSITORY="${{ github.repository }}" \
+          -e QC_HASH="${{ env.QC_HASH }}" \
+          ghcr.io/ices-taf-dev/taf-cat3-qc:latest \
+          /repo
+      - name: Show result file
+        if: always()
+        run: |
+            ls -la
+            cat *.json
+      - name:
+        shell: bash
+        run: 
+      - name: Publish summary
+        if: always()
+        run: |
+          echo "===== summary.md ====="
+          ls -l summary.md
+          cat summary.md
+          echo "======================"
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
