@@ -3,6 +3,11 @@ name: Category 3 TAF Quality Check
 on:
   workflow_call:
     inputs:
+      image-repo:
+        description: "Docker image repository"
+        required: false
+        type: string
+        default: "ghcr.io/ices-taf-dev/taf-cat3-qc"
       image-tag:
         description: "Docker image tag to use"
         required: false
@@ -39,6 +44,9 @@ jobs:
       - name: Run validator
         id: validator
         run: |
+          IMAGE_NAME="${{ inputs.image-repo || 'ghcr.io/ices-taf-dev/taf-cat3-qc' }}:${{ inputs.image-tag || 'latest' }}"
+          echo "Running image: $IMAGE_NAME"
+
           EXIT_CODE=0
           docker run --rm \
             -v ${{ github.workspace }}:/repo \
@@ -49,7 +57,7 @@ jobs:
             -e GITHUB_RUN_ID="${{ github.run_id }}" \
             -e IS_PRIVATE="${{ github.event.repository.private }}" \
             -e UPDATED_AT="${{ github.event.repository.updated_at }}" \
-            ghcr.io/ices-tools-prod/taf-cat3-qc:${{ inputs.image-tag || 'latest' }} \
+            "$IMAGE_NAME" \
             /repo || EXIT_CODE=$?
 
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
