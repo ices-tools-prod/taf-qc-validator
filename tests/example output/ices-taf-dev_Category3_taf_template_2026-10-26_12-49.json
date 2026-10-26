@@ -1,0 +1,23 @@
+{
+  "repository": "ices-taf-dev_Category3_taf_template",
+  "timestamp": "2026-10-26T12:49:58",
+  "taf_version": "4.4.0",
+  "qctaf_version": "2026.5.23",
+  "qc_hash": "unknown",
+  "github_sha": "local-test",
+  "github_run_id": "",
+  "isPrivate": "",
+  "updatedAt": "",
+  "failed_checks": ["qc.software.bib.exists", "qc.software.bib.valid"],
+  "passed_checks": ["dir.exists", "qc.boot.exists", "qc.data.bib.exists", "qc.data.bib.valid", "qc.data.declared", "qc.software.declared", "qc.initial.data", "qc.any.scripts.exist", "qc.all.scripts.exist", "qc.only.relative.paths"],
+  "qc_passed": true,
+  "boot_passed": true,
+  "runs": true,
+  "scripts_status": {
+    "data.R": true,
+    "model.R": true,
+    "output.R": true,
+    "report.R": true
+  },
+  "passed": true
+}
