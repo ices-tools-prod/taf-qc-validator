@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
 # Local test runner for taf-cat3-qc container against a Category 3 TAF repository
-# Usage: ./tests/test-local-cat3.sh [PATH_TO_TARGET_REPO]
+# Usage: ./tests/test-local-cat3.sh [PATH_TO_TARGET_REPO] [ARCHIVE_DIR]
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET_DIR="${1:-$REPO_ROOT/../category3-taf-template}"
+ARCHIVE_DIR="${2:-$(pwd)}"
 
 if [[ ! -d "$TARGET_DIR" ]]; then
   echo "Error: Target directory does not exist: $TARGET_DIR"
@@ -15,9 +16,12 @@ if [[ ! -d "$TARGET_DIR" ]]; then
 fi
 
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
+ARCHIVE_DIR="$(cd "$ARCHIVE_DIR" && pwd)"
+
 echo "=== Testing taf-cat3-qc locally ==="
 echo "Validator source: $REPO_ROOT"
 echo "Target analysis:  $TARGET_DIR"
+echo "Archive destination: $ARCHIVE_DIR"
 
 # Detect Docker binary (WSL vs native Linux)
 if command -v docker >/dev/null 2>&1 && docker ps >/dev/null 2>&1; then
@@ -107,6 +111,28 @@ if [[ "$MISSING_DIRS" -gt 0 ]]; then
   echo "FAIL: Some artifact directories were not generated"
   exit 1
 fi
+
+# 5. Archive results to target archive directory (current working directory by default)
+echo ""
+echo "--- 5. Archiving Results to Current Directory ---"
+TIMESTAMP=$(date +%Y-%m-%d_%H-%M-%S)
+REPO_NAME=$(basename "$TARGET_DIR")
+ARCHIVE_NAME="taf-artifacts_${REPO_NAME}_${TIMESTAMP}.tar.gz"
+ARCHIVE_PATH="$ARCHIVE_DIR/$ARCHIVE_NAME"
+
+JSON_FILES=$(cd "$TARGET_DIR" && ls *.json 2>/dev/null || true)
+
+tar -czf "$ARCHIVE_PATH" -C "$TARGET_DIR" \
+  boot/data \
+  data \
+  model \
+  output \
+  report \
+  summary.md \
+  $JSON_FILES
+
+echo "PASS: Results archived to: $ARCHIVE_PATH"
+echo "      Archive size: $(du -h "$ARCHIVE_PATH" | cut -f1)"
 
 echo ""
 echo "=== ALL TESTS PASSED SUCCESSFULLY! ==="

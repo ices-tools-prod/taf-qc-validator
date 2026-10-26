@@ -12,6 +12,10 @@
 .DS_Store
 Thumbs.db
 
+# Archives
+*.tar.gz
+*.zip
+
 # TAF generated directories (should not be committed from validator repo)
 data/
 model/
