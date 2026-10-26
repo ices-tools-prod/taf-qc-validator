@@ -2,10 +2,33 @@ name: Category 3 TAF Quality Check
 
 on:
   workflow_call:
+    inputs:
+      image-tag:
+        description: "Docker image tag to use"
+        required: false
+        type: string
+        default: "latest"
+      upload-artifacts:
+        description: "Upload generated TAF artifacts"
+        required: false
+        type: boolean
+        default: true
+      artifact-name:
+        description: "Name for the uploaded artifact"
+        required: false
+        type: string
+        default: "taf-category3-artifacts"
+    outputs:
+      passed:
+        description: "Whether all checks and scripts passed"
+        value: ${{ jobs.validate.outputs.passed }}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
 
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
@@ -14,26 +37,63 @@ jobs:
         run: touch summary.md
 
       - name: Run validator
-        if: always()
+        id: validator
         run: |
+          EXIT_CODE=0
           docker run --rm \
-          -v ${{ github.workspace }}:/repo \
-          -v ${{ github.workspace }}/summary.md:/summary.md \
-          -e GITHUB_STEP_SUMMARY=/summary.md \
-          -e GITHUB_SHA="${{ github.sha }}" \
-          -e GITHUB_REPOSITORY="${{ github.repository }}" \
-          ghcr.io/ices-tools-prod/taf-cat3-qc:latest \
-          /repo
-      - name: Show result file
+            -v ${{ github.workspace }}:/repo \
+            -v ${{ github.workspace }}/summary.md:/summary.md \
+            -e GITHUB_STEP_SUMMARY=/summary.md \
+            -e GITHUB_SHA="${{ github.sha }}" \
+            -e GITHUB_REPOSITORY="${{ github.repository }}" \
+            -e GITHUB_RUN_ID="${{ github.run_id }}" \
+            -e IS_PRIVATE="${{ github.event.repository.private }}" \
+            -e UPDATED_AT="${{ github.event.repository.updated_at }}" \
+            ghcr.io/ices-tools-prod/taf-cat3-qc:${{ inputs.image-tag || 'latest' }} \
+            /repo || EXIT_CODE=$?
+
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set result output
+        id: result
+        run: |
+          if [[ "${{ steps.validator.outputs.exit_code }}" == "0" ]]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show result files
         if: always()
         run: |
-            ls -la
-            cat *.json
+          echo "=== JSON metadata ==="
+          find . -maxdepth 1 -name '*.json' -exec cat {} \; 2>/dev/null || echo "No JSON files found"
+
       - name: Publish summary
         if: always()
         run: |
-          echo "===== summary.md ====="
-          ls -l summary.md
-          cat summary.md
-          echo "======================"
-          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ -s summary.md ]]; then
+            cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No summary was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload TAF artifacts
+        if: always() && (inputs.upload-artifacts == true || inputs.upload-artifacts == '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name || 'taf-category3-artifacts' }}
+          path: |
+            boot/data/
+            data/
+            model/
+            output/
+            report/
+            *.json
+            summary.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Fail if validator failed
+        if: steps.validator.outputs.exit_code != '0'
+        run: exit 1

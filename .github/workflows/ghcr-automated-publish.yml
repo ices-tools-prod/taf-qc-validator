@@ -1,9 +1,24 @@
-name: Publish Validator Image
+name: Publish Validator Images
 
 on:
-
+  push:
+    branches:
+      - main
+    paths:
+      - "general-qc/**"
+      - "cat3-qc/**"
 
   workflow_dispatch:
+    inputs:
+      image:
+        description: "Which image to build"
+        required: false
+        type: choice
+        default: "all"
+        options:
+          - all
+          - taf-qc-validator
+          - taf-cat3-qc
 
 permissions:
   contents: read
@@ -12,6 +27,23 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: taf-qc-validator
+            context: general-qc
+            file: general-qc/Dockerfile
+          - name: taf-cat3-qc
+            context: cat3-qc
+            file: cat3-qc/Dockerfile
+
+    # Skip matrix entries that don't match the selected image (workflow_dispatch)
+    if: >-
+      github.event_name == 'push' ||
+      inputs.image == 'all' ||
+      inputs.image == matrix.name
 
     steps:
       - name: Checkout Repository
@@ -28,15 +60,15 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
 
       - name: Build and Push Image
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}:latest
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
-

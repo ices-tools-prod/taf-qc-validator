@@ -1,31 +1,92 @@
 # taf-qc-validator
 
-A Docker-based validation service for running `qcTAF` quality checks against TAF repositories in GitHub Actions.
+A Docker-based validation service for running `qcTAF` quality checks and automated assessment pipeline execution for ICES Transparent Assessment Framework (TAF) repositories in GitHub Actions.
 
-## Purpose
+## Overview
 
-This repository builds and publishes a Docker image containing:
+This repository builds and publishes two Docker images to GitHub Container Registry (GHCR):
 
-- R
-- TAF
-- qcTAF
-- Validation scripts
+| Image | Path | Description | Packages |
+|---|---|---|---|
+| `ghcr.io/ices-tools-prod/taf-qc-validator` | `general-qc/` | General QC validator for Level 1/2 structure and metadata checks | `TAF`, `qcTAF`, `jsonlite` |
+| `ghcr.io/ices-tools-prod/taf-cat3-qc` | `cat3-qc/` | Category 3 QC validator + code runner (runs `taf.boot()` & `TAF::source.all()`) | `TAF`, `qcTAF`, `jsonlite`, `cat3advice`, `dplyr`, `icesAdvice`, `officer`, `flextable` |
 
-The image is intended to be used by reusable GitHub workflows to validate repositories without requiring each repository to maintain its own Dockerfile or R environment.
+---
 
-## How it works
+## 1. General QC (`taf-qc-validator`)
 
-1. A repository is checked out by GitHub Actions.
-2. The validator container is started.
-3. The checked-out repository is mounted into the container.
-4. `qcTAF` checks are executed against the repository.
-5. Results are reported in the workflow logs and GitHub Actions summary.
-6. The workflow fails if any required checks fail.
+Runs `qcTAF` checks to verify repository structure, `DATA.bib`, `SOFTWARE.bib`, initial data declarations, and relative file paths without executing assessment scripts.
 
-## Image
+### Workflow Usage
 
-Published to GitHub Container Registry (GHCR):
+Called as a reusable workflow in `.github/workflows/qc-validation.yml`:
 
-```text
-ghcr.io/ices-tools-prod/taf-qc-validator
-``
+```yaml
+jobs:
+  qc:
+    uses: ices-tools-prod/taf-qc-validator/.github/workflows/qc-validation.yml@main
+    with:
+      image-tag: latest   # optional, defaults to 'latest'
+```
+
+### Outputs
+
+- **GitHub Step Summary**: Pass/fail table of `qcTAF` checks.
+- **JSON Metadata**: `<repo>_<timestamp>.json` written to workspace root (consumed by `taf-qc-dashboard`).
+
+---
+
+## 2. Category 3 QC & Runner (`taf-cat3-qc`)
+
+Designed for ICES Category 3 (data-limited) stock assessment templates. Performs structural QC checks (`SOFTWARE.bib` is optional), unpacks data via `taf.boot()`, executes the full analysis pipeline via `TAF::source.all()` (`data.R`, `model.R`, `output.R`, `report.R`), and saves generated assessment artifacts.
+
+### Workflow Usage
+
+Called as a reusable workflow in `.github/workflows/taf-category3-qc.yml`:
+
+```yaml
+jobs:
+  qc:
+    uses: ices-tools-prod/taf-qc-validator/.github/workflows/taf-category3-qc.yml@main
+    with:
+      image-tag: latest                # optional, defaults to 'latest'
+      upload-artifacts: true           # optional, defaults to true
+      artifact-name: taf-artifacts     # optional, defaults to 'taf-category3-artifacts'
+```
+
+### Generated Artifacts Uploaded
+
+- `boot/data/` (unpacked data from `taf.boot()`)
+- `data/` (processed data tables)
+- `model/` (model output objects, e.g. `model_rfb.RData`)
+- `output/` (advice tables, e.g. `rfb_advice_table.csv`)
+- `report/` (plots, Word advice sheets `.docx`)
+- Metadata JSON & `summary.md`
+
+---
+
+## Local Execution
+
+### Running Category 3 QC with Docker
+
+```bash
+docker run --rm \
+  -v "$(pwd):/repo" \
+  -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
+  -e GITHUB_SHA="$(git rev-parse HEAD)" \
+  -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
+  ghcr.io/ices-tools-prod/taf-cat3-qc:latest \
+  /repo
+```
+
+### Running General QC with Docker
+
+```bash
+docker run --rm \
+  -v "$(pwd):/repo" \
+  -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
+  -e GITHUB_SHA="$(git rev-parse HEAD)" \
+  -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
+  ghcr.io/ices-tools-prod/taf-qc-validator:latest \
+  /repo
+```

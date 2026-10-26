@@ -1,0 +1,22 @@
+# Vim swap files
+*.swp
+*.swo
+*~
+
+# R workspace and history
+.Rhistory
+.RData
+.Rproj.user/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# TAF generated directories (should not be committed from validator repo)
+data/
+model/
+output/
+report/
+boot/data/
+boot/library/
+boot/software/

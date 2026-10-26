@@ -2,71 +2,122 @@ name: QC Validation
 
 on:
   workflow_call:
+    inputs:
+      image-tag:
+        description: "Docker image tag to use"
+        required: false
+        type: string
+        default: "latest"
+    outputs:
+      passed:
+        description: "Whether all QC checks passed"
+        value: ${{ jobs.validate.outputs.passed }}
+      qc_hash:
+        description: "Computed QC hash of the repository"
+        value: ${{ jobs.validate.outputs.qc_hash }}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
 
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+      qc_hash: ${{ steps.hash.outputs.qc_hash }}
+
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
-      
+
       - name: Check for correct repo structure
         shell: bash
         run: |
           [ -f boot/DATA.bib ] || {
-          echo "DATA.bib missing"
-          exit 1
+            echo "DATA.bib missing"
+            exit 1
           }
 
           [ -d boot/initial/data ] || {
-          echo "boot/initial/data missing"
-          exit 1
+            echo "boot/initial/data missing"
+            exit 1
           }
 
       - name: Calculate QC hash
         id: hash
         shell: bash
         run: |
+          # Determine boot directory name (boot or bootstrap)
+          if [ -d boot ]; then
+            BOOT_DIR="boot"
+          elif [ -d bootstrap ]; then
+            BOOT_DIR="bootstrap"
+          else
+            echo "No boot or bootstrap directory found"
+            echo "qc_hash=unknown" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           QC_HASH=$(
-          {
-          find boot -maxdepth 1 -type f -name "DATA.bib" -print0
-          find boot -maxdepth 1 -type f -name "*.R" -print0
-          find boot/initial/data -type f -print0 2>/dev/null
-          } |
-          sort -z |
-          xargs -0 sha256sum |
-          sha256sum |
-          cut -d' ' -f1
+            {
+              find "$BOOT_DIR" -maxdepth 1 -type f -name "DATA.bib" -print0 2>/dev/null
+              find "$BOOT_DIR" -maxdepth 1 -type f -name "*.R" -print0 2>/dev/null
+              if [ -d "$BOOT_DIR/initial/data" ]; then
+                find "$BOOT_DIR/initial/data" -type f -print0 2>/dev/null
+              fi
+            } |
+            sort -z |
+            xargs -0 -r sha256sum |
+            sha256sum |
+            cut -d' ' -f1
           )
 
           echo "QC_HASH=$QC_HASH" >> "$GITHUB_ENV"
           echo "qc_hash=$QC_HASH" >> "$GITHUB_OUTPUT"
+
       - name: Create summary file
         run: touch summary.md
 
       - name: Run validator
+        id: validator
         run: |
+          EXIT_CODE=0
           docker run --rm \
-          -v ${{ github.workspace }}:/repo \
-          -v ${{ github.workspace }}/summary.md:/summary.md \
-          -e GITHUB_STEP_SUMMARY=/summary.md \
-          -e GITHUB_SHA="${{ github.sha }}" \
-          -e GITHUB_REPOSITORY="${{ github.repository }}" \
-          -e QC_HASH="${{ env.QC_HASH }}" \
-          ghcr.io/ices-tools-prod/taf-qc-validator:latest \
-          /repo
-      - name: Show result file
+            -v ${{ github.workspace }}:/repo \
+            -v ${{ github.workspace }}/summary.md:/summary.md \
+            -e GITHUB_STEP_SUMMARY=/summary.md \
+            -e GITHUB_SHA="${{ github.sha }}" \
+            -e GITHUB_REPOSITORY="${{ github.repository }}" \
+            -e GITHUB_RUN_ID="${{ github.run_id }}" \
+            -e IS_PRIVATE="${{ github.event.repository.private }}" \
+            -e UPDATED_AT="${{ github.event.repository.updated_at }}" \
+            -e QC_HASH="${{ env.QC_HASH }}" \
+            ghcr.io/ices-tools-prod/taf-qc-validator:${{ inputs.image-tag || 'latest' }} \
+            /repo || EXIT_CODE=$?
+
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set result output
+        id: result
+        run: |
+          if [[ "${{ steps.validator.outputs.exit_code }}" == "0" ]]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show result files
         if: always()
         run: |
-            ls -la
-            cat *.json
+          echo "=== JSON metadata ==="
+          find . -maxdepth 1 -name '*.json' -exec cat {} \; 2>/dev/null || echo "No JSON files found"
 
       - name: Publish summary
         if: always()
         run: |
-          echo "===== summary.md ====="
-          ls -l summary.md
-          cat summary.md
-          echo "======================"
-          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ -s summary.md ]]; then
+            cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No summary was generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fail if validator failed
+        if: steps.validator.outputs.exit_code != '0'
+        run: exit 1
