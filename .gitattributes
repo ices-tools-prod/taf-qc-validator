@@ -1,0 +1,10 @@
+# Auto-detect text files and enforce LF line endings
+* text=auto eol=lf
+
+# Explicit binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.docx binary
+*.RData binary
+*.tar.gz binary

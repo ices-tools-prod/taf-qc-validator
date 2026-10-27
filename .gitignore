@@ -11,6 +11,8 @@
 # OS metadata
 .DS_Store
 Thumbs.db
+*:Zone.Identifier
+*:sec.endpointdlp
 
 # Archives
 *.tar.gz
