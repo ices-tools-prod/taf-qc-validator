@@ -8,8 +8,8 @@ This repository builds and publishes two Docker images to GitHub Container Regis
 
 | Image | Path | Description | Packages |
 |---|---|---|---|
-| `ghcr.io/ices-tools-prod/taf-qc-validator` | `general-qc/` | General QC validator for Level 1/2 structure and metadata checks | `TAF`, `qcTAF`, `jsonlite` |
-| `ghcr.io/ices-tools-prod/taf-cat3-qc` | `cat3-qc/` | Category 3 QC validator + code runner (runs `taf.boot()` & `TAF::source.all()`) | `TAF`, `qcTAF`, `jsonlite`, `cat3advice`, `dplyr`, `icesAdvice`, `officer`, `flextable` |
+| `ghcr.io/ices-taf-dev/taf-qc-validator` | `general-qc/` | General QC validator for Level 1/2 structure and metadata checks | `TAF`, `qcTAF`, `jsonlite` |
+| `ghcr.io/ices-taf-dev/taf-cat3-qc` | `cat3-qc/` | Category 3 QC validator + code runner (runs `taf.boot()` & `TAF::source.all()`) | `TAF`, `qcTAF`, `jsonlite`, `cat3advice`, `dplyr`, `icesAdvice`, `officer`, `flextable` |
 
 ---
 
@@ -75,7 +75,7 @@ docker run --rm \
   -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
   -e GITHUB_SHA="$(git rev-parse HEAD)" \
   -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
-  ghcr.io/ices-tools-prod/taf-cat3-qc:latest \
+  ghcr.io/ices-taf-dev/taf-cat3-qc:latest \
   /repo
 ```
 
@@ -87,6 +87,14 @@ docker run --rm \
   -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
   -e GITHUB_SHA="$(git rev-parse HEAD)" \
   -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
-  ghcr.io/ices-tools-prod/taf-qc-validator:latest \
+  ghcr.io/ices-taf-dev/taf-qc-validator:latest \
   /repo
 ```
+
+## Environment variables
+
+Both validators read these (set by the reusable workflows) and record them in the metadata JSON: `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID`, `IS_PRIVATE`, `UPDATED_AT`, `QC_HASH`, plus `GITHUB_STEP_SUMMARY` for the step summary. The JSON file is written to the analysis directory as `<repo>_<timestamp>[_<run id>].json`.
+
+## Testing
+
+`tests/test-local-cat3.sh [TARGET_REPO] [ARCHIVE_DIR]` builds the Category 3 image and runs it against a local TAF repository (default `../category3-taf-template`). It requires Docker and `jq`, and asserts on the generated JSON.

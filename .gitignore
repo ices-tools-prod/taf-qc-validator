@@ -26,3 +26,7 @@ report/
 boot/data/
 boot/library/
 boot/software/
+
+# Local validator output
+summary.md
+/*.json
