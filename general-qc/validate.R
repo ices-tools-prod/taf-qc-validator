@@ -1,8 +1,11 @@
 library(qcTAF)
 library(jsonlite)
 
+TZ  <- "Europe/Copenhagen"
+now <- Sys.time()
+
 args <- commandArgs(trailingOnly = TRUE)
-analysis <- if (length(args) > 0) args[1] else "."
+analysis <- normalizePath(if (length(args) > 0) args[1] else ".", mustWork = TRUE)
 
 cat("Validating analysis at:", analysis, "\n\n")
 
@@ -14,7 +17,7 @@ results <- qc(analysis)
 print(results)
 
 ## Sanitise: replace any NA with FALSE so JSON never contains null
-results[is.na(results)] <- FALSE
+results <- vapply(results, isTRUE, logical(1))
 
 ## Optional / advisory checks:
 ## - SOFTWARE.bib and related checks are optional if software is not declared.
@@ -53,35 +56,20 @@ summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
 if (nzchar(summary_file)) {
 
-  cat("# QC Validation Results\n\n", file = summary_file)
-
-  cat(
-    sprintf(
-      "**TAF Version:** %s | **qcTAF Version:** %s\n\n",
-      taf_version,
-      qctaf_version
-    ),
-    file   = summary_file,
-    append = TRUE
+  status <- ifelse(
+    results, "\u2705 Pass",
+    ifelse(names(results) %in% optional_checks, "\u26A0\uFE0F Optional", "\u274C Fail")
   )
 
-  cat("| Check | Status |\n|---|---|\n", file = summary_file, append = TRUE)
-
-  for (i in seq_along(results)) {
-    nm <- names(results)[i]
-    status <- if (results[i]) {
-      "\u2705 Pass"
-    } else if (nm %in% optional_checks) {
-      "\u26A0\uFE0F Optional"
-    } else {
-      "\u274C Fail"
-    }
-    cat(
-      sprintf("| %s | %s |\n", nm, status),
-      file   = summary_file,
-      append = TRUE
-    )
-  }
+  writeLines(c(
+    "# QC Validation Results",
+    "",
+    sprintf("**TAF Version:** %s | **qcTAF Version:** %s", taf_version, qctaf_version),
+    "",
+    "| Check | Status |",
+    "|---|---|",
+    sprintf("| %s | %s |", names(results), status)
+  ), summary_file)
 }
 
 ## ---------------------------------------------------------------------------
@@ -98,7 +86,7 @@ qc_hash    <- Sys.getenv("QC_HASH", unset = "unknown")
 repo_safe  <- gsub("/", "_", repo)
 if (!nzchar(repo_safe)) repo_safe <- basename(normalizePath(analysis))
 
-timestamp  <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Copenhagen")
+timestamp  <- format(now, "%Y-%m-%dT%H:%M:%S", tz = TZ)
 
 metadata <- list(
   repository     = repo_safe,
@@ -119,11 +107,11 @@ metadata <- list(
 print(metadata)
 
 ## Write JSON into the analysis directory (mounted as /repo in Docker)
-ts_file <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen")
+ts_file <- format(now, "%Y-%m-%d_%H-%M-%S", tz = TZ)
 
 json_file_name <- file.path(
   analysis,
-  paste0(repo_safe, "_", ts_file, ".json")
+  paste0(repo_safe, "_", ts_file, if (nzchar(run_id)) paste0("_", run_id), ".json")
 )
 
 write_json(
