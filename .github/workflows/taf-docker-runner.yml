@@ -1,0 +1,215 @@
+name: TAF Docker Runner
+
+run-name: TAF ${{ inputs.target-repository || github.repository }}@${{ inputs.target-ref || inputs.ref || 'default' }} request=${{ inputs.request-id || github.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target-repository:
+        description: "Approved target repository (owner/repo)"
+        required: true
+        type: string
+      target-ref:
+        description: "Branch, tag, or commit to run; defaults to the target repository's default branch"
+        required: false
+        type: string
+      request-id:
+        description: "Optional caller-generated ID used to correlate this run"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      ref:
+        description: "Ref to check out and run"
+        required: false
+        type: string
+        default: ""
+      image-repo:
+        description: "Docker image repository"
+        required: false
+        type: string
+        default: "ghcr.io/ices-tools-prod/taf-docker-runner"
+      image-tag:
+        description: "Docker image tag"
+        required: false
+        type: string
+        default: "latest"
+      results-branch:
+        description: "Branch receiving generated TAF results"
+        required: false
+        type: string
+        default: "taf-docker-results"
+    outputs:
+      passed:
+        description: "Whether the TAF pipeline passed"
+        value: ${{ jobs.run.outputs.passed }}
+      results-branch:
+        description: "Branch containing committed TAF results"
+        value: ${{ jobs.run.outputs.results_branch }}
+      commit-sha:
+        description: "Commit pushed for the generated results"
+        value: ${{ jobs.run.outputs.commit_sha }}
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+
+    outputs:
+      passed: ${{ steps.push.outputs.passed }}
+      results_branch: ${{ steps.branch.outputs.results_branch }}
+      commit_sha: ${{ steps.commit.outputs.commit_sha }}
+
+    steps:
+      - name: Check out dispatch validator
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          path: .runner-tools
+          persist-credentials: false
+
+      - name: Validate dispatch inputs
+        if: github.event_name == 'workflow_dispatch'
+        id: validate
+        env:
+          TARGET_REPOSITORY: ${{ inputs.target-repository }}
+          TARGET_REF: ${{ inputs.target-ref }}
+          REQUEST_ID: ${{ inputs.request-id }}
+          ALLOWED_REPOSITORIES: ${{ vars.TAF_RUNNER_ALLOWED_REPOSITORIES }}
+          RUNNER_OWNER: ${{ github.repository_owner }}
+        run: |
+          bash .runner-tools/taf-runner/validate-dispatch.sh \
+            "$TARGET_REPOSITORY" "$TARGET_REF" "$REQUEST_ID" \
+            "$ALLOWED_REPOSITORIES" "$RUNNER_OWNER"
+
+      - name: Create target repository token
+        if: github.event_name == 'workflow_dispatch'
+        id: target-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.TAF_RUNNER_APP_ID }}
+          private-key: ${{ secrets.TAF_RUNNER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ steps.validate.outputs.repository_name }}
+          permission-contents: write
+
+      - name: Check out requested repository
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.validate.outputs.repository }}
+          ref: ${{ inputs.target-ref }}
+          token: ${{ steps.target-token.outputs.token }}
+          path: target-repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out calling repository
+        if: github.event_name == 'workflow_call'
+        uses: actions/checkout@v4
+        with:
+          token: ${{ github.token }}
+          ref: ${{ inputs.ref || github.ref }}
+          path: target-repo
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure Git identity
+        run: |
+          git -C target-repo config user.name "github-actions[bot]"
+          git -C target-repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Resolve target metadata
+        id: target
+        env:
+          DISPATCH_REPOSITORY: ${{ steps.validate.outputs.repository }}
+          CALL_REPOSITORY: ${{ github.repository }}
+        run: |
+          echo "repository=${DISPATCH_REPOSITORY:-$CALL_REPOSITORY}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git -C target-repo rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run TAF Docker runner
+        id: runner
+        env:
+          IMAGE_REPO: ${{ inputs.image-repo || 'ghcr.io/ices-tools-prod/taf-docker-runner' }}
+          IMAGE_TAG: ${{ inputs.image-tag || 'latest' }}
+          TARGET_REPOSITORY: ${{ steps.target.outputs.repository }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          EXIT_CODE=0
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/target-repo:/repo" \
+            -e GITHUB_REPOSITORY="$TARGET_REPOSITORY" \
+            -e GITHUB_SHA="$TARGET_SHA" \
+            -e GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            -e GITHUB_STEP_SUMMARY=/repo/summary.md \
+            "$IMAGE_REPO:$IMAGE_TAG" \
+            /repo || EXIT_CODE=$?
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish summary
+        if: always()
+        env:
+          TARGET_REPOSITORY: ${{ steps.target.outputs.repository }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_REF: ${{ inputs.target-ref || inputs.ref || 'default' }}
+          REQUEST_ID: ${{ inputs.request-id }}
+        run: |
+          {
+            echo "# TAF Docker Runner"
+            echo
+            echo "- **Repository:** \`$TARGET_REPOSITORY\`"
+            echo "- **Requested ref:** \`$TARGET_REF\`"
+            echo "- **Checked-out commit:** \`$TARGET_SHA\`"
+            if [[ -n "$REQUEST_ID" ]]; then
+              echo "- **Request ID:** \`$REQUEST_ID\`"
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f target-repo/summary.md ]]; then
+            cat target-repo/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stop when runner fails
+        if: steps.runner.outputs.exit_code != '0'
+        run: exit 1
+
+      - name: Select results branch
+        id: branch
+        env:
+          RESULTS_BRANCH: ${{ inputs.results-branch || 'taf-docker-results' }}
+        run: |
+          echo "results_branch=$RESULTS_BRANCH" >> "$GITHUB_OUTPUT"
+          git -C target-repo switch -C "$RESULTS_BRANCH"
+
+      - name: Commit generated TAF files
+        id: commit
+        env:
+          RESULTS_BRANCH: ${{ inputs.results-branch || 'taf-docker-results' }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          git -C target-repo add -A
+          if git -C target-repo diff --cached --quiet; then
+            echo "commit_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -C target-repo diff --cached --stat
+          git -C target-repo commit -m "Publish TAF Docker results for run $GITHUB_RUN_ID" \
+            -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+          echo "commit_sha=$(git -C target-repo rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Push results branch
+        id: push
+        env:
+          RESULTS_BRANCH: ${{ inputs.results-branch || 'taf-docker-results' }}
+          PUSH_TOKEN: ${{ steps.target-token.outputs.token || github.token }}
+        run: |
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" \
+            git -C target-repo push --force-with-lease origin "HEAD:$RESULTS_BRANCH"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
