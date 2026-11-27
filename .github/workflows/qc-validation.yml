@@ -27,19 +27,6 @@ jobs:
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
 
-      - name: Check for correct repo structure
-        shell: bash
-        run: |
-          [ -f boot/DATA.bib ] || {
-            echo "DATA.bib missing"
-            exit 1
-          }
-
-          [ -d boot/initial/data ] || {
-            echo "boot/initial/data missing"
-            exit 1
-          }
-
       - name: Calculate QC hash
         id: hash
         shell: bash
@@ -77,19 +64,24 @@ jobs:
 
       - name: Run validator
         id: validator
+        env:
+          IMAGE_TAG: ${{ inputs.image-tag || 'latest' }}
+          REPO_NAME: ${{ github.repository }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          UPDATED_AT: ${{ github.event.repository.updated_at }}
         run: |
           EXIT_CODE=0
           docker run --rm \
-            -v ${{ github.workspace }}:/repo \
-            -v ${{ github.workspace }}/summary.md:/summary.md \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -v "$GITHUB_WORKSPACE/summary.md:/summary.md" \
             -e GITHUB_STEP_SUMMARY=/summary.md \
-            -e GITHUB_SHA="${{ github.sha }}" \
-            -e GITHUB_REPOSITORY="${{ github.repository }}" \
-            -e GITHUB_RUN_ID="${{ github.run_id }}" \
-            -e IS_PRIVATE="${{ github.event.repository.private }}" \
-            -e UPDATED_AT="${{ github.event.repository.updated_at }}" \
-            -e QC_HASH="${{ env.QC_HASH }}" \
-            ghcr.io/ices-tools-prod/taf-qc-validator:${{ inputs.image-tag || 'latest' }} \
+            -e GITHUB_SHA \
+            -e GITHUB_RUN_ID \
+            -e GITHUB_REPOSITORY="$REPO_NAME" \
+            -e IS_PRIVATE \
+            -e UPDATED_AT \
+            -e QC_HASH \
+            "ghcr.io/ices-taf-dev/taf-qc-validator:$IMAGE_TAG" \
             /repo || EXIT_CODE=$?
 
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"

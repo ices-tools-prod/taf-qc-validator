@@ -51,7 +51,7 @@ echo "--- 2. Cleaning previous artifacts in target repo ---"
 "$DOCKER_BIN" run --rm \
   -v "${MOUNT_PATH}:/repo" \
   --entrypoint sh taf-cat3-qc:local \
-  -c "rm -rf /repo/boot/data /repo/data /repo/model /repo/output /repo/report /repo/summary.md /repo/*.json" || true
+  -c "rm -rf /repo/boot/data /repo/data /repo/model /repo/output /repo/report /repo/summary.md /repo/*.json"
 
 # 3. Run validation container
 echo ""
@@ -83,15 +83,17 @@ else
 fi
 
 # Verify JSON metadata
-JSON_COUNT=$(find "$TARGET_DIR" -maxdepth 1 -name "*.json" | wc -l)
-if [[ "$JSON_COUNT" -gt 0 ]]; then
-  LATEST_JSON=$(find "$TARGET_DIR" -maxdepth 1 -name "*.json" | head -1)
-  echo "PASS: Metadata JSON exists: $(basename "$LATEST_JSON")"
-  PASSED=$(grep -o '"passed": [a-z]*' "$LATEST_JSON" | head -1)
-  RUNS=$(grep -o '"runs": [a-z]*' "$LATEST_JSON" | head -1)
-  echo "      Status: $PASSED, $RUNS"
-else
+mapfile -t JSON_FILES < <(find "$TARGET_DIR" -maxdepth 1 -name "*.json" -printf '%f\n' | sort)
+if [[ "${#JSON_FILES[@]}" -eq 0 ]]; then
   echo "FAIL: No metadata JSON was generated"
+  exit 1
+fi
+LATEST_JSON="$TARGET_DIR/${JSON_FILES[-1]}"
+echo "PASS: Metadata JSON exists: ${JSON_FILES[-1]}"
+if jq -e '.passed == true and .runs == true' "$LATEST_JSON" >/dev/null; then
+  echo "PASS: JSON reports passed=true, runs=true"
+else
+  echo "FAIL: JSON does not report passed=true and runs=true"
   exit 1
 fi
 
@@ -120,8 +122,6 @@ REPO_NAME=$(basename "$TARGET_DIR")
 ARCHIVE_NAME="taf-artifacts_${REPO_NAME}_${TIMESTAMP}.tar.gz"
 ARCHIVE_PATH="$ARCHIVE_DIR/$ARCHIVE_NAME"
 
-JSON_FILES=$(cd "$TARGET_DIR" && ls *.json 2>/dev/null || true)
-
 tar -czf "$ARCHIVE_PATH" -C "$TARGET_DIR" \
   boot/data \
   data \
@@ -129,7 +129,7 @@ tar -czf "$ARCHIVE_PATH" -C "$TARGET_DIR" \
   output \
   report \
   summary.md \
-  $JSON_FILES
+  "${JSON_FILES[@]}"
 
 echo "PASS: Results archived to: $ARCHIVE_PATH"
 echo "      Archive size: $(du -h "$ARCHIVE_PATH" | cut -f1)"

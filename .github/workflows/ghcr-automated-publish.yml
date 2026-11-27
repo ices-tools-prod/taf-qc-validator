@@ -7,6 +7,7 @@ on:
     paths:
       - "general-qc/**"
       - "cat3-qc/**"
+      - "taf-runner/**"
 
   workflow_dispatch:
     inputs:
@@ -19,6 +20,7 @@ on:
           - all
           - taf-qc-validator
           - taf-cat3-qc
+          - taf-docker-runner
 
 permissions:
   contents: read
@@ -93,4 +95,39 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/taf-cat3-qc:latest
             ghcr.io/${{ github.repository_owner }}/taf-cat3-qc:${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  publish-runner:
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'push' ||
+      inputs.image == 'all' ||
+      inputs.image == 'taf-docker-runner'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/taf-docker-runner
+
+      - name: Build and Push Image
+        uses: docker/build-push-action@v6
+        with:
+          context: taf-runner
+          file: taf-runner/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/taf-docker-runner:latest
+            ghcr.io/${{ github.repository_owner }}/taf-docker-runner:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}

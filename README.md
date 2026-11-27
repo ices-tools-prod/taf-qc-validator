@@ -8,8 +8,8 @@ This repository builds and publishes two Docker images to GitHub Container Regis
 
 | Image | Path | Description | Packages |
 |---|---|---|---|
-| `ghcr.io/ices-tools-prod/taf-qc-validator` | `general-qc/` | General QC validator for Level 1/2 structure and metadata checks | `TAF`, `qcTAF`, `jsonlite` |
-| `ghcr.io/ices-tools-prod/taf-cat3-qc` | `cat3-qc/` | Category 3 QC validator + code runner (runs `taf.boot()` & `TAF::source.all()`) | `TAF`, `qcTAF`, `jsonlite`, `cat3advice`, `dplyr`, `icesAdvice`, `officer`, `flextable` |
+| `ghcr.io/ices-taf-dev/taf-qc-validator` | `general-qc/` | General QC validator for Level 1/2 structure and metadata checks | `TAF`, `qcTAF`, `jsonlite` |
+| `ghcr.io/ices-taf-dev/taf-cat3-qc` | `cat3-qc/` | Category 3 QC validator + code runner (runs `taf.boot()` & `TAF::source.all()`) | `TAF`, `qcTAF`, `jsonlite`, `cat3advice`, `dplyr`, `icesAdvice`, `officer`, `flextable` |
 
 ---
 
@@ -75,7 +75,7 @@ docker run --rm \
   -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
   -e GITHUB_SHA="$(git rev-parse HEAD)" \
   -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
-  ghcr.io/ices-tools-prod/taf-cat3-qc:latest \
+  ghcr.io/ices-taf-dev/taf-cat3-qc:latest \
   /repo
 ```
 
@@ -87,6 +87,89 @@ docker run --rm \
   -e GITHUB_REPOSITORY="ices-taf/2026_my_stock_assessment" \
   -e GITHUB_SHA="$(git rev-parse HEAD)" \
   -e GITHUB_STEP_SUMMARY="/repo/summary.md" \
-  ghcr.io/ices-tools-prod/taf-qc-validator:latest \
+  ghcr.io/ices-taf-dev/taf-qc-validator:latest \
   /repo
 ```
+
+## Environment variables
+
+Both validators read these (set by the reusable workflows) and record them in the metadata JSON: `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID`, `IS_PRIVATE`, `UPDATED_AT`, `QC_HASH`, plus `GITHUB_STEP_SUMMARY` for the step summary. The JSON file is written to the analysis directory as `<repo>_<timestamp>[_<run id>].json`.
+
+## Testing
+
+`tests/test-local-cat3.sh [TARGET_REPO] [ARCHIVE_DIR]` builds the Category 3 image and runs it against a local TAF repository (default `../category3-taf-template`). It requires Docker and `jq`, and asserts on the generated JSON.
+
+### TAF Docker Runner
+
+The `.github/workflows/taf-docker-runner.yml` workflow can be called by another
+workflow or manually dispatched to run an approved target repository. When called
+reusably, it checks out the calling repository/ref, runs its TAF pipeline, copies
+generated TAF directories into `taf-results/`, and publishes the changed repository
+state to `taf-docker-results` in that same repository.
+
+```yaml
+name: Run TAF
+
+on:
+  workflow_dispatch:
+
+jobs:
+  run-taf:
+    uses: ices-tools-prod/taf-qc-validator/.github/workflows/taf-docker-runner.yml@main
+    permissions:
+      contents: write
+    with:
+      image-tag: latest
+      results-branch: taf-docker-results
+      # Optional; defaults to the ref that triggered this workflow.
+      # ref: main
+```
+
+The runner repository must allow the caller to use its reusable workflows. The
+`ref` input is optional; without it, the workflow uses the ref that triggered the
+caller. No `target-repository` input is needed for this path—the calling repository
+is the target.
+
+#### Remote dispatch setup
+
+Configure these values in the runner repository:
+
+- Repository variable `TAF_RUNNER_ALLOWED_REPOSITORIES`: comma-separated exact
+  `owner/repo` names, such as `ices-tools-prod/stock-one,ices-tools-prod/stock-two`.
+  Targets must have the same owner as the runner repository.
+- Repository secrets `TAF_RUNNER_APP_ID` and `TAF_RUNNER_APP_PRIVATE_KEY`: credentials
+  for a GitHub App installed only on the approved target repositories. Grant it
+  `Contents: Read and write`; the workflow creates a token scoped to only the
+  selected repository. These credentials are used by Actions and are never passed
+  to the runner container or stored in the checked-out target's Git configuration.
+
+The web application's **backend** needs an installation token for an App with
+`Actions: Write` on the runner repository. Use the `workflow_dispatch` REST API;
+keep that token out of browser code. Set `ref` to the branch containing this
+workflow, and pass the target details as inputs:
+
+```http
+POST /repos/ices-tools-prod/taf-qc-validator/actions/workflows/taf-docker-runner.yml/dispatches
+Authorization: Bearer <backend-only-token>
+Accept: application/vnd.github+json
+X-GitHub-Api-Version: 2022-11-28
+Content-Type: application/json
+
+{
+  "ref": "main",
+  "inputs": {
+    "target-repository": "ices-tools-prod/stock-one",
+    "target-ref": "main",
+    "request-id": "web-req-123"
+  }
+}
+```
+
+`target-ref` and `request-id` are optional; an omitted target ref runs the target
+repository's default branch. The dispatch API responds with `204` and does not
+return a run ID. To correlate the run, include a unique `request-id`, then poll
+`GET /repos/ices-tools-prod/taf-qc-validator/actions/workflows/taf-docker-runner.yml/runs?event=workflow_dispatch&per_page=100`
+with an App token that has `Actions: Read`; match the ID in the run's
+`display_title` (`run-name`) and read its `status`, `conclusion`, and `html_url`.
+The run summary also reports the selected repository, checked-out commit, and
+request ID. The workflow retains its `workflow_call` interface for existing callers.

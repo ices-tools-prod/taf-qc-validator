@@ -11,8 +11,11 @@ library(cat3advice)
 library(qcTAF)
 library(jsonlite)
 
+TZ       <- "Europe/Copenhagen"
+now      <- Sys.time()
+
 args     <- commandArgs(trailingOnly = TRUE)
-analysis <- if (length(args) > 0) args[1] else "."
+analysis <- normalizePath(if (length(args) > 0) args[1] else ".", mustWork = TRUE)
 
 cat("=== Category 3 TAF Quality Check ===\n")
 cat("Validating analysis at:", analysis, "\n\n")
@@ -21,31 +24,31 @@ cat("Validating analysis at:", analysis, "\n\n")
 ## 1. QC checks
 ## ---------------------------------------------------------------------------
 
+qc_tests <- c(
+  "dir.exists",
+  "qc.boot.exists",
+  "qc.data.bib.exists",
+  "qc.data.bib.valid",
+  "qc.data.declared",
+  "qc.software.bib.exists",
+  "qc.software.bib.valid",
+  "qc.software.declared",
+  "qc.initial.data",
+  "qc.any.scripts.exist",
+  "qc.all.scripts.exist",
+  "qc.only.relative.paths"
+)
+
 qc_custom <- function(analysis = ".") {
-
-  tests <- c(
-    "dir.exists",
-    "qc.boot.exists",
-    "qc.data.bib.exists",
-    "qc.data.bib.valid",
-    "qc.data.declared",
-    "qc.software.bib.exists",
-    "qc.software.bib.valid",
-    "qc.software.declared",
-    "qc.initial.data",
-    "qc.any.scripts.exist",
-    "qc.all.scripts.exist",
-    "qc.only.relative.paths"
-  )
-
-  sapply(tests, function(x) get(x)(analysis))
+  vapply(qc_tests, function(x) {
+    fun <- get0(x, mode = "function")
+    if (is.null(fun)) stop("QC check function '", x, "' not found", call. = FALSE)
+    isTRUE(fun(analysis))
+  }, logical(1))
 }
 
 results <- qc_custom(analysis)
 print(results)
-
-## Sanitise: replace any NA with FALSE so JSON never contains null
-results[is.na(results)] <- FALSE
 
 ## SOFTWARE.bib is optional for Category 3 templates:
 ## record its status but do not count it as a failure.
@@ -80,10 +83,9 @@ if (qc_passed) {
 
   cat("\n=== Running taf.boot() ===\n")
 
-  owd <- getwd()
-  setwd(analysis)
+  owd <- setwd(analysis)
 
-  boot_result <- tryCatch(
+  boot_passed <- tryCatch(
     {
       taf.boot(clean = TRUE)
       TRUE
@@ -93,17 +95,13 @@ if (qc_passed) {
       FALSE
     }
   )
-  boot_passed <- boot_result
 
   if (boot_passed) {
 
     cat("\n=== Running TAF::source.all() ===\n")
 
     script_result <- tryCatch(
-      {
-        out <- source.all()
-        out
-      },
+      source.all(),
       error = function(e) {
         cat("source.all() failed:", conditionMessage(e), "\n")
         NULL
@@ -111,10 +109,9 @@ if (qc_passed) {
     )
 
     if (!is.null(script_result)) {
-      runs <- all(script_result)
-      scripts_status <- as.list(script_result)
-    } else {
-      runs <- FALSE
+      ## NA or non-logical statuses count as failures
+      scripts_status <- lapply(as.list(script_result), isTRUE)
+      runs <- length(scripts_status) > 0 && all(unlist(scripts_status))
     }
 
   } else {
@@ -126,6 +123,8 @@ if (qc_passed) {
 } else {
   cat("\nSkipping pipeline execution because required QC checks failed.\n")
 }
+
+passed <- qc_passed && runs
 
 ## ---------------------------------------------------------------------------
 ## 3. Package versions
@@ -142,73 +141,55 @@ summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
 
 if (nzchar(summary_file)) {
 
-  cat("# Category 3 TAF Quality Check Results\n\n", file = summary_file)
+  icon <- function(ok) if (ok) "\u2705" else "\u274C"
 
-  cat(
+  lines <- c(
+    "# Category 3 TAF Quality Check Results",
+    "",
+    sprintf("**TAF Version:** %s | **qcTAF Version:** %s", taf_version, qctaf_version),
+    "",
+    "## QC Checks",
+    "",
+    "| Check | Status |",
+    "|-------|--------|",
     sprintf(
-      "**TAF Version:** %s | **qcTAF Version:** %s\n\n",
-      taf_version, qctaf_version
+      "| %s | %s%s |",
+      names(results),
+      ifelse(results, "\u2705 Pass", "\u274C Fail"),
+      ifelse(names(results) %in% optional_checks & !results, " (optional)", "")
     ),
-    file = summary_file, append = TRUE
+    "",
+    "## Pipeline Execution",
+    ""
   )
 
-  ## QC results table
-  cat("## QC Checks\n\n", file = summary_file, append = TRUE)
-  cat("| Check | Status |\n|-------|--------|\n", file = summary_file, append = TRUE)
-
-  for (i in seq_along(results)) {
-    nm     <- names(results)[i]
-    status <- if (results[i]) "\u2705 Pass" else "\u274C Fail"
-    note   <- if (nm %in% optional_checks && !results[i]) " (optional)" else ""
-    cat(
-      sprintf("| %s | %s%s |\n", nm, status, note),
-      file = summary_file, append = TRUE
-    )
-  }
-
-  ## Pipeline execution results
-  cat("\n## Pipeline Execution\n\n", file = summary_file, append = TRUE)
-
   if (!qc_passed) {
-    cat("Pipeline was **not executed** because required QC checks failed.\n\n",
-        file = summary_file, append = TRUE)
+    lines <- c(lines,
+      "Pipeline was **not executed** because required QC checks failed.", "")
   } else {
-    boot_icon <- if (boot_passed) "\u2705" else "\u274C"
-    cat(sprintf("- **taf.boot():** %s\n", boot_icon),
-        file = summary_file, append = TRUE)
+    lines <- c(lines, sprintf("- **taf.boot():** %s", icon(boot_passed)))
 
-    if (length(scripts_status) > 0) {
-      for (nm in names(scripts_status)) {
-        icon <- if (scripts_status[[nm]]) "\u2705" else "\u274C"
-        cat(sprintf("- **%s:** %s\n", nm, icon),
-            file = summary_file, append = TRUE)
-      }
+    for (nm in names(scripts_status)) {
+      lines <- c(lines, sprintf("- **%s:** %s", nm, icon(scripts_status[[nm]])))
     }
 
-    runs_icon <- if (runs) "\u2705" else "\u274C"
-    cat(sprintf("\n**All scripts ran successfully:** %s\n\n", runs_icon),
-        file = summary_file, append = TRUE)
+    lines <- c(lines, "",
+      sprintf("**All scripts ran successfully:** %s", icon(runs)), "")
 
     ## List generated artifacts
-    artifact_dirs <- c("data", "model", "output", "report")
-    artifacts <- character(0)
-    for (d in artifact_dirs) {
+    artifacts <- unlist(lapply(c("data", "model", "output", "report"), function(d) {
       full_d <- file.path(analysis, d)
-      if (dir.exists(full_d)) {
-        files <- list.files(full_d, recursive = TRUE)
-        if (length(files) > 0) {
-          artifacts <- c(artifacts, file.path(d, files))
-        }
-      }
-    }
+      if (!dir.exists(full_d)) return(character(0))
+      files <- list.files(full_d, recursive = TRUE)
+      if (length(files) > 0) file.path(d, files) else character(0)
+    }))
 
     if (length(artifacts) > 0) {
-      cat("## Generated Artifacts\n\n", file = summary_file, append = TRUE)
-      for (a in artifacts) {
-        cat(sprintf("- `%s`\n", a), file = summary_file, append = TRUE)
-      }
+      lines <- c(lines, "## Generated Artifacts", "", sprintf("- `%s`", artifacts))
     }
   }
+
+  writeLines(lines, summary_file)
 }
 
 ## ---------------------------------------------------------------------------
@@ -225,7 +206,7 @@ qc_hash    <- Sys.getenv("QC_HASH", unset = "unknown")
 repo_safe  <- gsub("/", "_", repo)
 if (!nzchar(repo_safe)) repo_safe <- basename(normalizePath(analysis))
 
-timestamp  <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "Europe/Copenhagen")
+timestamp  <- format(now, "%Y-%m-%dT%H:%M:%S", tz = TZ)
 
 metadata <- list(
   repository    = repo_safe,
@@ -243,16 +224,16 @@ metadata <- list(
   boot_passed   = boot_passed,
   runs          = runs,
   scripts_status = scripts_status,
-  passed        = qc_passed && runs
+  passed        = passed
 )
 
 print(metadata)
 
-ts_file <- format(Sys.time(), "%Y-%m-%d_%H-%M", tz = "Europe/Copenhagen")
+ts_file <- format(now, "%Y-%m-%d_%H-%M-%S", tz = TZ)
 
 json_file_name <- file.path(
   analysis,
-  paste0(repo_safe, "_", ts_file, ".json")
+  paste0(repo_safe, "_", ts_file, if (nzchar(run_id)) paste0("_", run_id), ".json")
 )
 
 write_json(
@@ -268,9 +249,7 @@ cat("\nMetadata written to:", json_file_name, "\n")
 ## 6. Exit
 ## ---------------------------------------------------------------------------
 
-overall_passed <- qc_passed && runs
-
-if (!overall_passed) {
+if (!passed) {
   if (!qc_passed) {
     cat("\nFAILED: Required QC checks did not pass.\n")
   }

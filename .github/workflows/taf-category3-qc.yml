@@ -27,6 +27,9 @@ on:
       passed:
         description: "Whether all checks and scripts passed"
         value: ${{ jobs.validate.outputs.passed }}
+      qc_hash:
+        description: "Computed QC hash of the repository"
+        value: ${{ jobs.validate.outputs.qc_hash }}
 
 jobs:
   validate:
@@ -34,29 +37,69 @@ jobs:
 
     outputs:
       passed: ${{ steps.result.outputs.passed }}
+      qc_hash: ${{ steps.hash.outputs.qc_hash }}
 
     steps:
       - uses: ices-tools-prod/ices-tools-prod-actions-checkout@main
+
+      - name: Calculate QC hash
+        id: hash
+        shell: bash
+        run: |
+          # Determine boot directory name (boot or bootstrap)
+          if [ -d boot ]; then
+            BOOT_DIR="boot"
+          elif [ -d bootstrap ]; then
+            BOOT_DIR="bootstrap"
+          else
+            echo "No boot or bootstrap directory found"
+            echo "qc_hash=unknown" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          QC_HASH=$(
+            {
+              find "$BOOT_DIR" -maxdepth 1 -type f -name "DATA.bib" -print0 2>/dev/null
+              find "$BOOT_DIR" -maxdepth 1 -type f -name "*.R" -print0 2>/dev/null
+              if [ -d "$BOOT_DIR/initial/data" ]; then
+                find "$BOOT_DIR/initial/data" -type f -print0 2>/dev/null
+              fi
+            } |
+            sort -z |
+            xargs -0 -r sha256sum |
+            sha256sum |
+            cut -d' ' -f1
+          )
+
+          echo "QC_HASH=$QC_HASH" >> "$GITHUB_ENV"
+          echo "qc_hash=$QC_HASH" >> "$GITHUB_OUTPUT"
 
       - name: Create summary file
         run: touch summary.md
 
       - name: Run validator
         id: validator
+        env:
+          IMAGE_REPO: ${{ inputs.image-repo || 'ghcr.io/ices-taf-dev/taf-cat3-qc' }}
+          IMAGE_TAG: ${{ inputs.image-tag || 'latest' }}
+          REPO_NAME: ${{ github.repository }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          UPDATED_AT: ${{ github.event.repository.updated_at }}
         run: |
-          IMAGE_NAME="${{ inputs.image-repo || 'ghcr.io/ices-taf-dev/taf-cat3-qc' }}:${{ inputs.image-tag || 'latest' }}"
+          IMAGE_NAME="$IMAGE_REPO:$IMAGE_TAG"
           echo "Running image: $IMAGE_NAME"
 
           EXIT_CODE=0
           docker run --rm \
-            -v ${{ github.workspace }}:/repo \
-            -v ${{ github.workspace }}/summary.md:/summary.md \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -v "$GITHUB_WORKSPACE/summary.md:/summary.md" \
             -e GITHUB_STEP_SUMMARY=/summary.md \
-            -e GITHUB_SHA="${{ github.sha }}" \
-            -e GITHUB_REPOSITORY="${{ github.repository }}" \
-            -e GITHUB_RUN_ID="${{ github.run_id }}" \
-            -e IS_PRIVATE="${{ github.event.repository.private }}" \
-            -e UPDATED_AT="${{ github.event.repository.updated_at }}" \
+            -e GITHUB_SHA \
+            -e GITHUB_RUN_ID \
+            -e GITHUB_REPOSITORY="$REPO_NAME" \
+            -e IS_PRIVATE \
+            -e UPDATED_AT \
+            -e QC_HASH \
             "$IMAGE_NAME" \
             /repo || EXIT_CODE=$?
 
