@@ -1,4 +1,5 @@
 library(qcTAF)
+library(TAF)
 library(jsonlite)
 
 TZ  <- "Europe/Copenhagen"
@@ -12,6 +13,8 @@ cat("Validating analysis at:", analysis, "\n\n")
 ## ---------------------------------------------------------------------------
 ## QC checks
 ## ---------------------------------------------------------------------------
+tafBootRuns <- taf.boot()
+tafSourceAll <- source.all()
 
 results <- qc(analysis)
 print(results)
@@ -24,6 +27,8 @@ results <- vapply(results, isTRUE, logical(1))
 ## - qc.data.bib.processed is advisory for static QC without running taf.boot().
 ## - qc.all.scripts.exist is advisory as long as any scripts exist.
 optional_checks <- c(
+  "tafBootRuns",
+  "tafSourceAll", 
   "qc.data.bib.processed",
   "qc.software.bib.exists",
   "qc.software.bib.valid",
@@ -100,6 +105,8 @@ metadata <- list(
   updatedAt      = updatedAt,
   failed_checks  = failed_checks,
   warning_checks = warning_checks,
+  tafBootRuns    = tafBootRuns,
+  tafSourceAll   = tafSourceAll,
   passed_checks  = passed_checks,
   passed         = length(failed_checks) == 0
 )
