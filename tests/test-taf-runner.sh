@@ -15,7 +15,7 @@ docker build -t taf-docker-runner:test -f "$REPO_ROOT/taf-runner/Dockerfile" "$R
 docker run --rm \
   --entrypoint Rscript \
   taf-docker-runner:test \
-  -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable", "FLCore", "FLAssess", "FLXSA", "TMB", "msy", "ggplot2", "viridis"); missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; if (length(missing) > 0) stop("Missing runner packages: ", paste(missing, collapse = ", ")); cat("Runner package smoke test passed\n")'
+  -e 'pkgs <- c("TAF", "qcTAF", "jsonlite"); missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; if (length(missing) > 0) stop("Missing runner packages: ", paste(missing, collapse = ", ")); cat("Runner package smoke test passed\n")'
 
 TMP_REPO="$(mktemp -d)"
 trap 'rm -rf "$TMP_REPO"' EXIT

@@ -38,6 +38,9 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -61,6 +64,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/taf-qc-validator:latest
             ghcr.io/${{ github.repository_owner }}/taf-qc-validator:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=general
+          cache-to: type=gha,scope=general,mode=max
 
   publish-cat3:
     runs-on: ubuntu-latest
@@ -72,6 +77,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -96,6 +104,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/taf-cat3-qc:latest
             ghcr.io/${{ github.repository_owner }}/taf-cat3-qc:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=cat3
+          cache-to: type=gha,scope=cat3,mode=max
 
   publish-runner:
     runs-on: ubuntu-latest
@@ -107,6 +117,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -131,3 +144,5 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/taf-docker-runner:latest
             ghcr.io/${{ github.repository_owner }}/taf-docker-runner:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=runner
+          cache-to: type=gha,scope=runner,mode=max
