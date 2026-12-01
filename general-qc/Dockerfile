@@ -6,7 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxml2-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN R -e 'pkgs <- c("icesTAF","TAF", "qcTAF", "jsonlite"); \
+RUN R -e 'pkgs <- c("TAF", "qcTAF", "jsonlite"); \
     install.packages(pkgs, repos=c( \
     "https://ices-tools-prod.r-universe.dev", \
     "https://cloud.r-project.org", \
