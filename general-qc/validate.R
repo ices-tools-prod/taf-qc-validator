@@ -9,17 +9,43 @@ args <- commandArgs(trailingOnly = TRUE)
 analysis <- normalizePath(if (length(args) > 0) args[1] else ".", mustWork = TRUE)
 
 cat("Validating analysis at:", analysis, "\n\n")
+#
+#install.deps(repos =
+ #   c(
+  #    CRAN = "https://cloud.r-project.org",
+   #   fishfollower = "https://fishfollower.r-universe.dev",
+    #  flr = "https://flr.r-universe.dev",
+     # icestoolsprod = "https://ices-tools-prod.r-universe.dev",
+      #noaa = "https://noaa-fisheries-integrated-toolbox.r-universe.dev"
+   # ))
 
 ## ---------------------------------------------------------------------------
 ## QC checks
 ## ---------------------------------------------------------------------------
-tafBootRuns <- taf.boot()
-tafSourceAll <- source.all()
+run_taf_step <- function(expr, dir) {
+  old_wd <- setwd(dir)
+  on.exit(setwd(old_wd), add = TRUE)
 
-results <- qc(analysis)
-print(results)
+  tryCatch(
+    {
+      res <- force(expr)
+      length(res) > 0 && all(vapply(res, isTRUE, logical(1)))
+    },
+    error = function(e) {
+      message("TAF step failed: ", conditionMessage(e))
+      FALSE
+    }
+  )
+}
 
-## Sanitise: replace any NA with FALSE so JSON never contains null
+tafBootRuns  <- run_taf_step(taf.boot(), analysis)
+tafSourceAll <- run_taf_step(source.all(), analysis)
+
+results <- c(
+  qc(analysis),
+  tafBootRuns  = tafBootRuns,
+  tafSourceAll = tafSourceAll
+)
 results <- vapply(results, isTRUE, logical(1))
 
 ## Optional / advisory checks:

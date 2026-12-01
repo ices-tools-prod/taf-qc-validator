@@ -1,7 +1,7 @@
 
 FROM rocker/r-ver:4.5.2
 
-RUN R -e 'pkgs <- c("TAF", "qcTAF", "jsonlite"); \
+RUN R -e 'pkgs <- c("icesTAF","TAF", "qcTAF", "jsonlite"); \
     install.packages(pkgs, repos=c( \
     "https://ices-tools-prod.r-universe.dev", \
     "https://cloud.r-project.org", \
