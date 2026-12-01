@@ -15,12 +15,20 @@ docker build -t taf-docker-runner:test -f "$REPO_ROOT/taf-runner/Dockerfile" "$R
 docker run --rm \
   --entrypoint Rscript \
   taf-docker-runner:test \
-  -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable"); missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; if (length(missing) > 0) quit(status = 1); cat("Runner package smoke test passed\n")'
+  -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable", "FLCore", "FLAssess", "FLXSA", "TMB", "msy", "ggplot2", "viridis"); missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; if (length(missing) > 0) stop("Missing runner packages: ", paste(missing, collapse = ", ")); cat("Runner package smoke test passed\n")'
 
 TMP_REPO="$(mktemp -d)"
 trap 'rm -rf "$TMP_REPO"' EXIT
 mkdir -p "$TMP_REPO/boot/data" "$TMP_REPO/data" "$TMP_REPO/report"
 printf '@not-a-valid-entry\n' > "$TMP_REPO/boot/DATA.bib"
+cat > "$TMP_REPO/boot/SOFTWARE.bib" <<'EOF'
+@Manual{FLCore,
+  title = {FLCore},
+}
+@Manual{DefinitelyNotAnRPackage,
+  title = {A software citation that is not an R package},
+}
+EOF
 touch "$TMP_REPO/boot/initial"
 printf 'boot data\n' > "$TMP_REPO/boot/data/input.csv"
 printf 'data\n' > "$TMP_REPO/data/input.csv"
@@ -63,7 +71,8 @@ if [[ ! -f "$TMP_REPO/taf-results/$(basename "$METADATA_FILE")" ]] ||
 fi
 
 jq -e '.passed == false and
-  (.collected_directories | index("data") != null and index("report") != null)' \
+  (.collected_directories | index("data") != null and index("report") != null) and
+  (.dependencies.requested | index("FLCore") != null and index("DefinitelyNotAnRPackage") == null)' \
   "$TMP_REPO/taf-results/$(basename "$METADATA_FILE")" >/dev/null
 
 rm -f "$TEST_LOG"

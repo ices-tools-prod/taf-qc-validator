@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN R -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable"); \
     install.packages(pkgs, repos=c( \
     "https://ices-tools-prod.r-universe.dev", \
+    "https://flr.r-universe.dev", \
     "https://packagemanager.posit.co/cran/__linux__/noble/latest" \
     )); \
     missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; \

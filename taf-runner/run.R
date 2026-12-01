@@ -1,6 +1,12 @@
 library(TAF)
 library(jsonlite)
 
+package_repositories <- c(
+  "https://ices-tools-prod.r-universe.dev",
+  "https://flr.r-universe.dev",
+  "https://cloud.r-project.org"
+)
+
 TZ <- "Europe/Copenhagen"
 now <- Sys.time()
 
@@ -60,7 +66,7 @@ read_bib_packages <- function(analysis) {
     bib_file <- if (file.exists(boot_bib)) boot_bib else ""
   }
   if (!nzchar(bib_file)) {
-    return(character(0))
+    return(list(packages = character(0), keys = character(0)))
   }
 
   lines <- readLines(bib_file, warn = FALSE)
@@ -82,12 +88,46 @@ read_bib_packages <- function(analysis) {
     )
   }
 
-  unique(package_fields)
+  entry_matches <- gregexpr(
+    "(?im)^[[:space:]]*@[[:alpha:]][[:alnum:]]*[[:space:]]*\\{[[:space:]]*[A-Za-z][A-Za-z0-9.]*[[:space:]]*,",
+    text,
+    perl = TRUE
+  )
+  entry_keys <- character(0)
+  if (entry_matches[[1]][1] != -1) {
+    values <- regmatches(text, entry_matches)[[1]]
+    entry_keys <- sub(
+      "(?im)^.*\\{[[:space:]]*",
+      "",
+      values,
+      perl = TRUE
+    )
+    entry_keys <- sub("[[:space:]]*,[[:space:]]*$", "", entry_keys)
+  }
+
+  list(
+    packages = unique(package_fields),
+    keys = unique(entry_keys)
+  )
 }
 
-install_missing_packages <- function(packages) {
-  packages <- sort(unique(packages[nzchar(packages)]))
+install_missing_packages <- function(packages, bibliography_keys = character(0)) {
+  packages <- unique(packages[nzchar(packages)])
   installed <- rownames(installed.packages())
+  missing <- setdiff(packages, installed)
+  keys_to_check <- setdiff(bibliography_keys, installed)
+  available_names <- character(0)
+
+  if (length(missing) > 0 || length(keys_to_check) > 0) {
+    available <- suppressWarnings(utils::available.packages(repos = package_repositories))
+    available_names <- if (is.null(available)) character(0) else rownames(available)
+  }
+
+  packages_from_bibliography <- union(
+    intersect(bibliography_keys, installed),
+    intersect(bibliography_keys, available_names)
+  )
+  packages <- sort(unique(c(packages, packages_from_bibliography)))
   missing <- setdiff(packages, installed)
 
   if (length(missing) == 0) {
@@ -96,21 +136,13 @@ install_missing_packages <- function(packages) {
   }
 
   cat("Installing missing R packages:", paste(missing, collapse = ", "), "\n")
-  available <- suppressWarnings(utils::available.packages(repos = c(
-    "https://ices-tools-prod.r-universe.dev",
-    "https://packagemanager.posit.co/cran/__linux__/noble/latest"
-  )))
-  available_names <- if (is.null(available)) character(0) else rownames(available)
   installable <- intersect(missing, available_names)
   failed <- setdiff(missing, installable)
 
   if (length(installable) > 0) {
     utils::install.packages(
       installable,
-      repos = c(
-        "https://ices-tools-prod.r-universe.dev",
-        "https://packagemanager.posit.co/cran/__linux__/noble/latest"
-      ),
+      repos = package_repositories,
       dependencies = TRUE
     )
   }
@@ -160,12 +192,13 @@ collect_results <- function(analysis, destination) {
 }
 
 script_lines <- read_r_files(analysis)
+software_packages <- read_bib_packages(analysis)
 packages <- unique(c(
   extract_declared_packages(script_lines),
-  read_bib_packages(analysis)
+  software_packages$packages
 ))
 
-dependency_result <- install_missing_packages(packages)
+dependency_result <- install_missing_packages(packages, software_packages$keys)
 if (length(dependency_result$failed) > 0) {
   cat("FAILED: Missing R dependencies:", paste(dependency_result$failed, collapse = ", "), "\n")
   quit(status = 1)
