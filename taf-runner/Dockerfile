@@ -32,15 +32,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && R CMD javareconf
 
-RUN R -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable", "a4adiags", "FLa4a", \
-    "FLCore", "FLAssess", "FLXSA", "TMB", "msy", "ggplot2", "viridis", "gadgetutils", "gadgetplots"); \
+RUN R -e 'cran_pkgs <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable", "ss3om", "a4adiags", "FLa4a", \
+    "FLCore", "FLAssess", "FLXSA", "FLfse", "icesASD", "icesDatsuQC", "FLSAM", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes"); \
     repos <- c( \
       "https://ices-tools-prod.r-universe.dev", \
       "https://flr.r-universe.dev", \
-      "https://cloud.r-project.org" \
+      "https://cloud.r-project.org", \
+      "https://redus-imr.github.io/gadget" \
     ); \
-    install.packages(pkgs, repos = repos, dependencies = NA); \
-    missing <- pkgs[!pkgs %in% installed.packages()[, "Package"]]; \
+    install.packages(cran_pkgs, repos = repos, dependencies = NA); \
+    remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots", "fishfollower/SAM/stockassessment"), repos = repos, upgrade = "never"); \
+    all_pkgs <- c(cran_pkgs, "gadgetutils", "gadgetplots"); \
+    missing <- all_pkgs[!all_pkgs %in% installed.packages()[, "Package"]]; \
     if (length(missing) > 0) stop("Failed to install packages: ", paste(missing, collapse = ", "))'
 
 WORKDIR /runner

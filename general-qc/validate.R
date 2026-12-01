@@ -22,9 +22,10 @@ cat("Validating analysis at:", analysis, "\n\n")
 ## ---------------------------------------------------------------------------
 ## QC checks
 ## ---------------------------------------------------------------------------
-results <- c(
-  qc(analysis),
-)
+
+results <- qc(analysis)
+print(results)
+
 results <- vapply(results, isTRUE, logical(1))
 
 ## Optional / advisory checks:
