@@ -13,6 +13,12 @@ now <- Sys.time()
 args <- commandArgs(trailingOnly = TRUE)
 analysis <- normalizePath(if (length(args) > 0) args[1] else ".", mustWork = TRUE)
 results_dir <- file.path(analysis, "taf-results")
+dependency_library <- file.path(tempdir(), "taf-runner-library")
+dir.create(dependency_library, recursive = TRUE, showWarnings = FALSE)
+if (!dir.exists(dependency_library)) {
+  stop("Failed to create a writable library for target R dependencies.")
+}
+.libPaths(c(dependency_library, .libPaths()))
 
 cat("=== TAF Docker Runner ===\n")
 cat("Repository:", analysis, "\n\n")
@@ -142,6 +148,7 @@ install_missing_packages <- function(packages, bibliography_keys = character(0))
   if (length(installable) > 0) {
     utils::install.packages(
       installable,
+      lib = dependency_library,
       repos = package_repositories,
       dependencies = TRUE
     )

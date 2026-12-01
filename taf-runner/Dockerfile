@@ -33,7 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && R CMD javareconf
 
 RUN R -e 'pkgs <- c("TAF", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", "officer", "flextable", "a4adiags", "FLa4a", \
-    "FLCore", "FLAssess", "FLXSA", "TMB", "msy", "ggplot2", "viridis"); \
+    "FLCore", "FLAssess", "FLXSA", "TMB", "msy", "ggplot2", "viridis", "gadgetutils", "gadgetplots"); \
     repos <- c( \
       "https://ices-tools-prod.r-universe.dev", \
       "https://flr.r-universe.dev", \
