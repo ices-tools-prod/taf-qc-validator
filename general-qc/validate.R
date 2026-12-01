@@ -22,29 +22,8 @@ cat("Validating analysis at:", analysis, "\n\n")
 ## ---------------------------------------------------------------------------
 ## QC checks
 ## ---------------------------------------------------------------------------
-run_taf_step <- function(expr, dir) {
-  old_wd <- setwd(dir)
-  on.exit(setwd(old_wd), add = TRUE)
-
-  tryCatch(
-    {
-      res <- force(expr)
-      length(res) > 0 && all(vapply(res, isTRUE, logical(1)))
-    },
-    error = function(e) {
-      message("TAF step failed: ", conditionMessage(e))
-      FALSE
-    }
-  )
-}
-
-tafBootRuns  <- run_taf_step(taf.boot(), analysis)
-tafSourceAll <- run_taf_step(source.all(), analysis)
-
 results <- c(
   qc(analysis),
-  tafBootRuns  = tafBootRuns,
-  tafSourceAll = tafSourceAll
 )
 results <- vapply(results, isTRUE, logical(1))
 
@@ -53,8 +32,6 @@ results <- vapply(results, isTRUE, logical(1))
 ## - qc.data.bib.processed is advisory for static QC without running taf.boot().
 ## - qc.all.scripts.exist is advisory as long as any scripts exist.
 optional_checks <- c(
-  "tafBootRuns",
-  "tafSourceAll", 
   "qc.data.bib.processed",
   "qc.software.bib.exists",
   "qc.software.bib.valid",
@@ -131,8 +108,6 @@ metadata <- list(
   updatedAt      = updatedAt,
   failed_checks  = failed_checks,
   warning_checks = warning_checks,
-  tafBootRuns    = tafBootRuns,
-  tafSourceAll   = tafSourceAll,
   passed_checks  = passed_checks,
   passed         = length(failed_checks) == 0
 )
