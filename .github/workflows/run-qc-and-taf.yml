@@ -6,7 +6,7 @@ on:
       qc-tag:
         description: "Image tag or SHA for taf-qc-validator"
         type: string
-        default: "6addcf32e560135da5dbd62e9aba1556f7dfffb6"
+        default: "latest"
       runner-tag:
         description: "Image tag or SHA for taf-docker-runner"
         type: string
