@@ -34,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && R CMD javareconf
 
-ENV R_REPOS='c("https://ices-tools-prod.r-universe.dev", "https://flr.r-universe.dev", "https://packagemanager.posit.co/cran/__linux__/noble/latest", "https://redus-imr.github.io/gadget")'
+ENV R_REPOS='c("https://ices-tools-prod.r-universe.dev", "https://flr.r-universe.dev", "https://fishfollower.r-universe.dev", "https://packagemanager.posit.co/cran/__linux__/noble/latest", "https://redus-imr.github.io/gadget")'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     install.packages(c("remotes", "jsonlite", "dplyr", "ggplot2", "viridis", "officer", "flextable", "TMB", "RTMB", \
@@ -51,11 +51,11 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy"), \
+    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy", "stockassessment"), \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots", "fishfollower/SAM/stockassessment"), \
+    remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots"), \
     repos = repos, upgrade = "never", Ncpus = parallel::detectCores())'
 
 RUN R -e 'required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
