@@ -58,11 +58,9 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots", "fishfollower/SAM/stockassessment"), \
     repos = repos, upgrade = "never", Ncpus = parallel::detectCores())'
 
-RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages("FLSAM", repos = repos, dependencies = NA, Ncpus = parallel::detectCores()); \
-    required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
+RUN R -e 'required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
                   "officer", "flextable", "ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", \
-                  "icesASD", "icesDatsuQC", "FLSAM", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes", \
+                  "icesASD", "icesDatsuQC", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes", \
                   "gadgetutils", "gadgetplots", "stockassessment", "RTMB", "plot.matrix", "ellipse"); \
     missing <- required[!required %in% installed.packages()[, "Package"]]; \
     if (length(missing) > 0) stop("Failed to install packages: ", paste(missing, collapse = ", ")); \
