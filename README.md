@@ -13,6 +13,35 @@ This repository builds and publishes two Docker images to GitHub Container Regis
 
 ---
 
+## QC and TAF run (`run-qc-and-taf.yml`)
+
+The reusable workflow used by the TAF templates. It runs, in order:
+
+1. **Pre-run QC** (`taf-qc-validator` image): `qcTAF::qc.validate(profile = "pre-run")`, the static checks of the repository.
+2. **TAF run** (`taf-docker-runner` image): installs any R packages the scripts use that are not in the image (`TAF::install.deps()`), then runs `taf.boot()` and `source.all()`. Packages declared in `SOFTWARE.bib` are installed by `taf.boot()`.
+3. **Post-run QC** (`taf-qc-validator` image): `qcTAF::qc.validate(profile = "post-run")`, which also checks that the `DATA.bib` and `SOFTWARE.bib` entries were processed.
+4. **Results**: commits the generated files to the `taf-docker-results` branch.
+
+```yaml
+jobs:
+  qc-and-taf:
+    permissions:
+      contents: write
+    uses: ices-tools-prod/taf-qc-validator/.github/workflows/run-qc-and-taf.yml@main
+    with:
+      qc-tag: latest        # optional, image tag or SHA
+      runner-tag: latest    # optional, image tag or SHA
+```
+
+`general-qc/validate.R` takes the analysis directory and the profile
+(`pre-run`, the default, or `post-run`). In both profiles, a failed optional
+check is a warning, not a failure; see `qcTAF::qc.checks()`.
+
+Both images need TAF >= 4.4.0 and qcTAF >= 1.0.0, and the image builds stop
+if older versions are installed.
+
+---
+
 ## 1. General QC (`taf-qc-validator`)
 
 Runs `qcTAF` checks to verify repository structure, `DATA.bib`, `SOFTWARE.bib`, initial data declarations, and relative file paths without executing assessment scripts.

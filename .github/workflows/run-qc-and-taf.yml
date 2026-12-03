@@ -29,14 +29,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run QC validation
+      - name: Run QC validation (pre-run)
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/repo" \
             -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
             -e GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" \
+            -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_RUN_ID \
             "ghcr.io/ices-tools-prod/taf-qc-validator:${{ inputs.qc-tag }}" \
-            /repo
+            /repo pre-run
 
       - name: Run TAF pipeline
         run: |
@@ -49,6 +50,16 @@ jobs:
             -e GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" \
             "ghcr.io/ices-tools-prod/taf-docker-runner:${{ inputs.runner-tag }}" \
             /repo
+
+      - name: Run QC validation (post-run)
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
+            -e GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" \
+            -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_RUN_ID \
+            "ghcr.io/ices-tools-prod/taf-qc-validator:${{ inputs.qc-tag }}" \
+            /repo post-run
 
       - name: Commit and push results
         if: always()
