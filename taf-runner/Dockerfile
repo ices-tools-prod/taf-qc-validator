@@ -37,7 +37,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV R_REPOS='c("https://ices-tools-prod.r-universe.dev", "https://flr.r-universe.dev", "https://fishfollower.r-universe.dev", "https://packagemanager.posit.co/cran/__linux__/noble/latest", "https://redus-imr.github.io/gadget")'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages(c("remotes", "jsonlite", "dplyr", "ggplot2", "viridis", "officer", "flextable", "TMB", "RTMB", \
+    install.packages(c("remotes", "jsonlite", "dplyr", "ggplot2", "viridis", "officer", "flextable", "ftExtra", "TMB", "RTMB", \
                        "plot.matrix", "ellipse"), \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
@@ -61,7 +61,7 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
 RUN R -e 'required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
                   "officer", "flextable", "ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", \
                   "icesASD", "icesDatsuQC", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes", \
-                  "gadgetutils", "gadgetplots", "stockassessment", "spict", "RTMB", "plot.matrix", "ellipse"); \
+                  "gadgetutils", "gadgetplots", "stockassessment", "spict", "RTMB", "plot.matrix", "ellipse", "ftExtra", "data.table"); \
     missing <- required[!required %in% installed.packages()[, "Package"]]; \
     if (length(missing) > 0) stop("Failed to install packages: ", paste(missing, collapse = ", ")); \
     if (packageVersion("TAF") < "4.4.0") stop("run.R needs TAF >= 4.4.0"); \
