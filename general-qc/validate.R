@@ -1,157 +1,85 @@
+## Run qcTAF quality checks on a TAF analysis
+##
+## Usage: Rscript validate.R [analysis] [profile]
+##   analysis: directory containing the TAF analysis (default ".")
+##   profile:  "pre-run" (default) or "post-run", see qcTAF::qc.checks()
+##
+## Writes a pass/fail table to the GitHub step summary and a metadata JSON
+## file into the analysis directory, and exits with status 1 if a required
+## check fails.
+
 library(qcTAF)
 library(TAF)
 library(jsonlite)
 
-TZ  <- "Europe/Copenhagen"
+TZ <- "Europe/Copenhagen"
 now <- Sys.time()
 
 args <- commandArgs(trailingOnly = TRUE)
 analysis <- normalizePath(if (length(args) > 0) args[1] else ".", mustWork = TRUE)
+profile <- if (length(args) > 1) args[2] else "pre-run"
 
-cat("Validating analysis at:", analysis, "\n\n")
-#
-#install.deps(repos =
- #   c(
-  #    CRAN = "https://cloud.r-project.org",
-   #   fishfollower = "https://fishfollower.r-universe.dev",
-    #  flr = "https://flr.r-universe.dev",
-     # icestoolsprod = "https://ices-tools-prod.r-universe.dev",
-      #noaa = "https://noaa-fisheries-integrated-toolbox.r-universe.dev"
-   # ))
+cat("Validating analysis at:", analysis, "\n")
+cat("Profile:", profile, "\n\n")
 
-## ---------------------------------------------------------------------------
-## QC checks
-## ---------------------------------------------------------------------------
-
-results <- qc(analysis)
+## Checks
+results <- qc.validate(analysis, profile = profile)
 print(results)
+summary <- qc.summary(results)
 
-results <- vapply(results, isTRUE, logical(1))
-
-## Optional / advisory checks:
-## - SOFTWARE.bib and related checks are optional if software is not declared.
-## - qc.data.bib.processed is advisory for static QC without running taf.boot().
-## - qc.all.scripts.exist is advisory as long as any scripts exist.
-optional_checks <- c(
-  "qc.data.bib.processed",
-  "qc.software.bib.exists",
-  "qc.software.bib.valid",
-  "qc.software.bib.processed",
-  "qc.software.declared"
-)
-
-if (isTRUE(results[["qc.any.scripts.exist"]])) {
-  optional_checks <- c(optional_checks, "qc.all.scripts.exist")
-}
-
-passed_checks  <- names(results)[results]
-failed_all     <- names(results)[!results]
-
-warning_checks <- intersect(failed_all, optional_checks)
-failed_checks  <- setdiff(failed_all, optional_checks)
-
-## ---------------------------------------------------------------------------
-## Package versions
-## ---------------------------------------------------------------------------
-
-taf_version   <- as.character(packageVersion("TAF"))
+taf_version <- as.character(packageVersion("TAF"))
 qctaf_version <- as.character(packageVersion("qcTAF"))
 
-## ---------------------------------------------------------------------------
-## GitHub Actions step summary
-## ---------------------------------------------------------------------------
-
+## GitHub step summary
 summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
-
 if (nzchar(summary_file)) {
-
-  status <- ifelse(
-    results, "\u2705 Pass",
-    ifelse(names(results) %in% optional_checks, "\u26A0\uFE0F Optional", "\u274C Fail")
-  )
-
-  writeLines(c(
-    "# QC Validation Results",
+  write(c(
+    sprintf("# QC Validation Results (%s)", profile),
     "",
     sprintf("**TAF Version:** %s | **qcTAF Version:** %s", taf_version, qctaf_version),
     "",
-    "| Check | Status |",
-    "|---|---|",
-    sprintf("| %s | %s |", names(results), status)
-  ), summary_file)
+    qc.markdown(results),
+    ""
+  ), summary_file, append = TRUE)
 }
 
-## ---------------------------------------------------------------------------
 ## Metadata JSON
-## ---------------------------------------------------------------------------
+repo <- Sys.getenv("GITHUB_REPOSITORY")
+repo_safe <- if (nzchar(repo)) gsub("/", "_", repo) else basename(analysis)
+run_id <- Sys.getenv("GITHUB_RUN_ID")
 
-repo       <- Sys.getenv("GITHUB_REPOSITORY")
-isPrivate  <- Sys.getenv("IS_PRIVATE")
-updatedAt  <- Sys.getenv("UPDATED_AT")
-sha        <- Sys.getenv("GITHUB_SHA")
-run_id     <- Sys.getenv("GITHUB_RUN_ID")
-qc_hash    <- Sys.getenv("QC_HASH", unset = "unknown")
-
-repo_safe  <- gsub("/", "_", repo)
-if (!nzchar(repo_safe)) repo_safe <- basename(normalizePath(analysis))
-
-timestamp  <- format(now, "%Y-%m-%dT%H:%M:%S", tz = TZ)
-
-metadata <- list(
-  repository     = repo_safe,
-  timestamp      = timestamp,
-  taf_version    = taf_version,
-  qctaf_version  = qctaf_version,
-  qc_hash        = qc_hash,
-  github_sha     = sha,
-  github_run_id  = run_id,
-  isPrivate      = isPrivate,
-  updatedAt      = updatedAt,
-  failed_checks  = failed_checks,
-  warning_checks = warning_checks,
-  passed_checks  = passed_checks,
-  passed         = length(failed_checks) == 0
+metadata <- c(
+  list(
+    repository = repo_safe,
+    timestamp = format(now, "%Y-%m-%dT%H:%M:%S", tz = TZ),
+    profile = profile,
+    taf_version = taf_version,
+    qctaf_version = qctaf_version,
+    qc_hash = Sys.getenv("QC_HASH", unset = "unknown"),
+    github_sha = Sys.getenv("GITHUB_SHA"),
+    github_run_id = run_id,
+    isPrivate = Sys.getenv("IS_PRIVATE"),
+    updatedAt = Sys.getenv("UPDATED_AT")
+  ),
+  summary
 )
 
-print(metadata)
-
-## Write JSON into the analysis directory (mounted as /repo in Docker)
-ts_file <- format(now, "%Y-%m-%d_%H-%M-%S", tz = TZ)
-
-json_file_name <- file.path(
+json_file <- file.path(
   analysis,
-  paste0(repo_safe, "_", ts_file, if (nzchar(run_id)) paste0("_", run_id), ".json")
+  paste0(repo_safe, "_", format(now, "%Y-%m-%d_%H-%M-%S", tz = TZ),
+         if (nzchar(run_id)) paste0("_", run_id), ".json")
 )
+write_json(metadata, json_file, pretty = TRUE, auto_unbox = TRUE)
 
-write_json(
-  metadata,
-  json_file_name,
-  pretty      = TRUE,
-  auto_unbox  = TRUE
-)
-
-## ---------------------------------------------------------------------------
 ## Exit
-## ---------------------------------------------------------------------------
-
-if (length(warning_checks) > 0) {
-  cat("\nOPTIONAL CHECKS (advisory):\n")
-  for (check in warning_checks) {
-    cat(" -", check, "\n")
-  }
+report <- function(title, checks) {
+  if (length(checks) > 0) cat("\n", title, ":\n", paste0(" - ", checks, "\n"), sep = "")
 }
+report("OPTIONAL CHECKS (advisory)", summary$warning_checks)
+report("SKIPPED CHECKS", summary$skipped_checks)
+report("FAILED CHECKS", summary$failed_checks)
 
-if (length(failed_checks) > 0) {
-  cat("\nFAILED CHECKS:\n")
-  for (check in failed_checks) {
-    cat(" -", check, "\n")
-  }
+if (!summary$passed) {
   quit(status = 1)
 }
-
-if (length(warning_checks) > 0) {
-  cat("\nAll required checks passed (with", length(warning_checks), "optional check(s) flagged).\n")
-} else {
-  cat("\nAll checks passed.\n")
-}
-quit(status = 0)
+cat("\nAll required checks passed.\n")
