@@ -34,7 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && R CMD javareconf
 
-ENV R_REPOS='c("https://ices-tools-prod.r-universe.dev", "https://flr.r-universe.dev", "https://packagemanager.posit.co/cran/__linux__/noble/latest", "https://redus-imr.github.io/gadget")'
+ENV R_REPOS='c("https://ices-tools-prod.r-universe.dev", "https://flr.r-universe.dev", "https://fishfollower.r-universe.dev", "https://packagemanager.posit.co/cran/__linux__/noble/latest", "https://redus-imr.github.io/gadget")'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     install.packages(c("remotes", "jsonlite", "dplyr", "ggplot2", "viridis", "officer", "flextable", "TMB", "RTMB", \
@@ -47,21 +47,21 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     install.packages("https://cran.r-project.org/src/contrib/Archive/rjags/rjags_4-18.tar.gz", repos = NULL, type = "source")'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages(c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "cat3advice", "icesAdvice", "icesASD", "icesDatsuQC"), \
+    install.packages(c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "cat3advice", "icesAdvice", "icesASD", "icesDatsuQC", "spict"), \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy"), \
+    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy", "stockassessment"), \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots", "fishfollower/SAM/stockassessment"), \
+    remotes::install_github(c("gadget-framework/gadgetutils", "gadget-framework/gadgetplots"), \
     repos = repos, upgrade = "never", Ncpus = parallel::detectCores())'
 
 RUN R -e 'required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
                   "officer", "flextable", "ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", \
                   "icesASD", "icesDatsuQC", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes", \
-                  "gadgetutils", "gadgetplots", "stockassessment", "RTMB", "plot.matrix", "ellipse"); \
+                  "gadgetutils", "gadgetplots", "stockassessment", "spict", "RTMB", "plot.matrix", "ellipse"); \
     missing <- required[!required %in% installed.packages()[, "Package"]]; \
     if (length(missing) > 0) stop("Failed to install packages: ", paste(missing, collapse = ", ")); \
     if (packageVersion("TAF") < "4.4.0") stop("run.R needs TAF >= 4.4.0"); \
