@@ -3,6 +3,7 @@ FROM rocker/r-ver:4.5.2
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     jq \
+    pandoc \:
     jags \
     pkg-config \
     build-essential \
@@ -51,7 +52,7 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
-    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy", "stockassessment"), \
+    install.packages(c("ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", "msy", "stockassessment", "FLSAM"), \
     repos = repos, dependencies = NA, Ncpus = parallel::detectCores())'
 
 RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
@@ -60,7 +61,7 @@ RUN R -e 'repos <- eval(parse(text = Sys.getenv("R_REPOS"))); \
 
 RUN R -e 'required <- c("TAF", "icesTAF", "icesSAG", "icesDatsu", "qcTAF", "jsonlite", "cat3advice", "dplyr", "icesAdvice", \
                   "officer", "flextable", "ss3om", "a4adiags", "FLa4a", "FLCore", "FLAssess", "FLXSA", "FLfse", \
-                  "icesASD", "icesDatsuQC", "TMB", "msy", "ggplot2", "viridis", "rjags", "remotes", \
+                  "icesASD", "icesDatsuQC", "TMB", "msy", "ggplot2", "viridis", "ftExtra", "rjags", "remotes", \
                   "gadgetutils", "gadgetplots", "stockassessment", "spict", "RTMB", "plot.matrix", "ellipse", "ftExtra", "data.table"); \
     missing <- required[!required %in% installed.packages()[, "Package"]]; \
     if (length(missing) > 0) stop("Failed to install packages: ", paste(missing, collapse = ", ")); \
