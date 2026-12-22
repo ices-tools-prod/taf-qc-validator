@@ -17,7 +17,7 @@ on:
         default: "taf-docker-results"
 
 jobs:
-  run-taf:
+  qc-and-taf:
     runs-on: ubuntu-latest
 
     permissions:
@@ -62,15 +62,20 @@ jobs:
             /repo post-run
 
       - name: Commit and push results
-        if: always()
         env:
           PUSH_TOKEN: ${{ github.token }}
           TARGET_BRANCH: ${{ inputs.results-branch }}
         run: |
+          target_ref="refs/heads/$TARGET_BRANCH"
+          git check-ref-format "$target_ref"
+          if [[ "$target_ref" == "$GITHUB_REF" || "$TARGET_BRANCH" == "$GITHUB_HEAD_REF" ]]; then
+            echo "::error::The results branch must differ from the source branch."
+            exit 1
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git switch -C "$TARGET_BRANCH"
           git add -A
 
           if git diff --cached --quiet; then
@@ -83,4 +88,4 @@ jobs:
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
           GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)" \
-          git push --force origin "HEAD:$TARGET_BRANCH"
+          git push --force origin "HEAD:$target_ref"
